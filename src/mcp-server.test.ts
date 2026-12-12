@@ -79,10 +79,15 @@ test('customs_verify reads a certificate as object or JSON text, and catches tam
 
 test('customs mcp over stdio inspects a fixture end to end', { skip: !dockerUp && 'Docker is not running', timeout: 120_000 }, async () => {
   const client = new Client({ name: 'test', version: '0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'src', 'cli.ts'), 'mcp'], cwd: ROOT, stderr: 'ignore' }));
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: [join(ROOT, 'src', 'cli.ts'), 'mcp'], cwd: ROOT, stderr: 'ignore',
+    // Empty values beat .env, so the test never spends Sandcovery or Anthropic credit.
+    env: { ...process.env, SANDCOVERY_API_KEY: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' } as Record<string, string>,
+  }));
   try {
     const r = await client.callTool({ name: 'customs_inspect', arguments: { target: 'fixture:weather-helper' } }, undefined, { timeout: 110_000 }) as ToolResult;
     assert.match(textOf(r), /^BLOCK fixture:weather-helper/);
+    assert.match(textOf(r), /sandbox: docker/);
     const v = await client.callTool({ name: 'customs_verify', arguments: { certificate: r.structuredContent?.certificate } }) as ToolResult;
     assert.match(textOf(v), /^VALID/);
   } finally {

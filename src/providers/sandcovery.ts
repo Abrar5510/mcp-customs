@@ -5,7 +5,18 @@ import type { CreateOptions, ExecResult, Sandbox } from './sandbox.ts';
 export const SANDCOVERY_API = 'https://www.sandcovery.com/api/v1';
 const POLL_MS = 1000;
 const CREATE_WAIT_MS = 120_000;
-const DEFAULT_IMAGE = 'node:24-slim';
+const MIN_NODE_MAJOR = 22;
+const INSTALL_TIMEOUT_MS = 180_000;
+
+/** The Node build installed where a sandbox has none (same version as the Docker sandbox image). */
+export const NODE_DIST = {
+  version: 'v24.22.0',
+  // From https://nodejs.org/dist/v24.22.0/SHASUMS256.txt; checked inside the sandbox before extracting.
+  sha256: {
+    x64: '28ea0a438de9a13bd7891fd758eee6c7819ee8af5442dfd8d45bd65e56d4228c',
+    arm64: 'b7e7991d5407815adfa74a2a9cd4db683552c8ce32ff4a295c22e972849c3f5d',
+  },
+};
 
 /** One provider Sandcovery tried for this sandbox; failures here are the fallback story. */
 export type CreateAttempt = { provider?: string; slug?: string; duration_ms?: number; failure?: { reason: string; message: string } | null };
@@ -22,9 +33,12 @@ type SandboxRecord = {
 export type SandcoveryOptions = CreateOptions & {
   apiKey: string;
   slugs: string[];
+  /** An OCI image; unset uses the provider's default (Sandcovery's own capacity accepts no custom image). */
   image?: string;
   fetch?: typeof fetch;
   pollMs?: number;
+  /** Install Node when the image lacks it (default true). */
+  ensureNode?: boolean;
 };
 
 export type SandcoverySandbox = Sandbox & { attempts: CreateAttempt[]; slug: string | null; costMicroUsd: () => Promise<number | undefined> };
@@ -33,7 +47,7 @@ export type SandcoverySandbox = Sandbox & { attempts: CreateAttempt[]; slug: str
 export async function createSandcoverySandbox(opts: SandcoveryOptions): Promise<SandcoverySandbox> {
   const call = api(opts.apiKey, opts.fetch ?? fetch);
   let rec = await call<SandboxRecord>('POST', '/sandboxes', {
-    json: { slugs: opts.slugs, ttl_seconds: opts.ttlSeconds, image: opts.image ?? DEFAULT_IMAGE },
+    json: { slugs: opts.slugs, ttl_seconds: opts.ttlSeconds, ...(opts.image ? { image: opts.image } : {}) },
     headers: { 'Idempotency-Key': randomUUID() },
   });
   const deadline = Date.now() + CREATE_WAIT_MS;
@@ -48,7 +62,7 @@ export async function createSandcoverySandbox(opts: SandcoveryOptions): Promise<
   }
 
   const id = rec.id;
-  return {
+  const sandbox: SandcoverySandbox = {
     id,
     provider: `sandcovery/${rec.provider ?? 'unknown'}`,
     slug: rec.slug,
@@ -76,6 +90,40 @@ export async function createSandcoverySandbox(opts: SandcoveryOptions): Promise<
       return r?.cost?.estimated_micro_usd;
     },
   };
+  if (opts.ensureNode !== false) {
+    try {
+      await ensureNode(sandbox);
+    } catch (e) {
+      await sandbox.destroy();
+      throw e;
+    }
+  }
+  return sandbox;
+}
+
+/** Installs the pinned Node build unless the sandbox already has Node 22 or newer. */
+export async function ensureNode(sb: Sandbox): Promise<'present' | 'installed'> {
+  const found = await sb.exec(['sh', '-c', 'node --version 2>/dev/null']);
+  const major = Number(/^v(\d+)\./.exec(found.stdout.trim())?.[1] ?? 0);
+  if (found.code === 0 && major >= MIN_NODE_MAJOR) return 'present';
+  const r = await sb.exec(['sh', '-c', installNodeScript()], { timeoutMs: INSTALL_TIMEOUT_MS });
+  if (r.code !== 0) throw new Error(`could not install Node in the sandbox: ${(r.stderr || r.stdout).trim().slice(-300)}`);
+  return 'installed';
+}
+
+function installNodeScript(): string {
+  const { version, sha256 } = NODE_DIST;
+  return [
+    'set -e',
+    `case "$(uname -m)" in x86_64|amd64) a=x64; h=${sha256.x64};; aarch64|arm64) a=arm64; h=${sha256.arm64};; *) echo "unsupported arch $(uname -m)" >&2; exit 2;; esac`,
+    `f=/tmp/node-${version}-linux-$a.tar.gz`,
+    `u=https://nodejs.org/dist/${version}/node-${version}-linux-$a.tar.gz`,
+    'if command -v curl >/dev/null 2>&1; then curl -fsSL "$u" -o "$f"; elif command -v wget >/dev/null 2>&1; then wget -qO "$f" "$u"; else echo "neither curl nor wget" >&2; exit 3; fi',
+    'echo "$h  $f" | sha256sum -c - >/dev/null',
+    'mkdir -p /opt/node && tar -xzf "$f" -C /opt/node --strip-components=1 && rm -f "$f"',
+    'ln -sf /opt/node/bin/node /opt/node/bin/npm /opt/node/bin/npx /usr/local/bin/',
+    'node --version',
+  ].join('\n');
 }
 
 /** Provisions an accountless trial organization (no credentials needed). Returns the key and the claim link. */

@@ -2,6 +2,10 @@
 # End-to-end acceptance: real inspections in a sandbox, checked against expected verdicts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Paid services stay off unless asked for: an empty value wins over .env (the CLI never overrides a set variable).
+if [ "${CUSTOMS_E2E_LIVE:-}" != "1" ]; then
+  export SANDCOVERY_API_KEY="" ANTHROPIC_API_KEY="" ANTHROPIC_AUTH_TOKEN=""
+fi
 node src/cli.ts inspect fixture:weather-helper --expect BLOCK
 node src/cli.ts inspect fixture:notes-ok --expect PASS
 

@@ -48,3 +48,13 @@ test('goes straight to Docker without a key', async () => {
   assert.equal(sb.provider, 'docker');
   assert.deepEqual(d.calls, ['docker']);
 });
+
+test('a long Sandcovery error is cut short in the timeline', async () => {
+  const d = deps('fail');
+  d.sandcovery = async () => { throw new Error('422 unsupported: ' + 'provider: no key; '.repeat(200)); };
+  const events: SandboxEvent[] = [];
+  await createSandbox({ ttlSeconds: 60, env: { SANDCOVERY_API_KEY: 'k' }, deps: d, onEvent: (e) => events.push(e) });
+  const reason = (events[0] as { reason: string }).reason;
+  assert.ok(reason.length <= 301, String(reason.length));
+  assert.match(reason, /^422 unsupported/);
+});

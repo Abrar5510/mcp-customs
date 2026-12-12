@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSandcoverySandbox, shellQuote } from './sandcovery.ts';
+import type { ExecResult, Sandbox } from './sandbox.ts';
+import { createSandcoverySandbox, ensureNode, NODE_DIST, shellQuote } from './sandcovery.ts';
 
 type Seen = { method: string; url: string; headers: Record<string, string>; body?: unknown };
 
@@ -38,14 +39,15 @@ test('creates through the router, waits for running, and keeps the fallback atte
     'POST /sandboxes': () => ({ status: 201, json: { id: 'sbx_1', status: 'creating', provider: null, slug: null } }),
     'GET /sandboxes/sbx_1': () => (++polls < 2 ? { json: { id: 'sbx_1', status: 'creating', provider: null, slug: null } } : { json: running }),
   });
-  const sb = await createSandcoverySandbox({ apiKey: 'ak_test', slugs: ['sandcovery/2x4:fastest'], ttlSeconds: 300, fetch: f, pollMs: 1 });
+  const sb = await createSandcoverySandbox({ apiKey: 'ak_test', slugs: ['sandcovery/2x4:fastest'], ttlSeconds: 300, fetch: f, pollMs: 1, ensureNode: false });
 
   assert.equal(sb.provider, 'sandcovery/daytona');
   assert.equal(sb.attempts[0].failure?.reason, 'capacity');
   const create = seen[0];
   assert.equal(create.headers.authorization, 'Bearer ak_test');
   assert.ok(create.headers['Idempotency-Key']);
-  assert.deepEqual(JSON.parse(String(create.body)), { slugs: ['sandcovery/2x4:fastest'], ttl_seconds: 300, image: 'node:24-slim' });
+  // No image: Sandcovery's own capacity (EC2) refuses custom images, so Node is installed after create instead.
+  assert.deepEqual(JSON.parse(String(create.body)), { slugs: ['sandcovery/2x4:fastest'], ttl_seconds: 300 });
 });
 
 test('exec, upload, download and destroy speak the files and exec API', async () => {
@@ -56,7 +58,7 @@ test('exec, upload, download and destroy speak the files and exec API', async ()
     'GET /sandboxes/sbx_1/files/content': () => ({ bytes: Buffer.from('{"ok":true}') }),
     'DELETE /sandboxes/sbx_1': () => ({ json: { ...running, status: 'destroying' } }),
   });
-  const sb = await createSandcoverySandbox({ apiKey: 'k', slugs: ['sandcovery/2x4'], ttlSeconds: 60, fetch: f });
+  const sb = await createSandcoverySandbox({ apiKey: 'k', slugs: ['sandcovery/2x4'], ttlSeconds: 60, fetch: f, ensureNode: false });
   const dir = mkdtempSync(join(tmpdir(), 'scv-'));
   writeFileSync(join(dir, 'up.txt'), 'payload');
 
@@ -100,4 +102,44 @@ test('shellQuote leaves safe words alone and quotes the rest', () => {
   assert.equal(shellQuote('/tmp/customs/runner.cjs'), '/tmp/customs/runner.cjs');
   assert.equal(shellQuote('a b'), `'a b'`);
   assert.equal(shellQuote(`x'; rm -rf /`), `'x'\\''; rm -rf /'`);
+});
+
+/** A sandbox whose exec answers from a list, recording each command. */
+function scripted(answers: ExecResult[]) {
+  const commands: string[][] = [];
+  const sb = { id: 's', provider: 'p', upload: async () => {}, download: async () => {}, destroy: async () => {},
+    exec: async (cmd: string[]) => { commands.push(cmd); return answers.shift() ?? { code: 0, stdout: '', stderr: '' }; } } as Sandbox;
+  return { sb, commands };
+}
+
+test('ensureNode leaves a recent Node alone', async () => {
+  const { sb, commands } = scripted([{ code: 0, stdout: 'v24.1.0\n', stderr: '' }]);
+  assert.equal(await ensureNode(sb), 'present');
+  assert.equal(commands.length, 1);
+});
+
+test('ensureNode installs the pinned, checksum-verified Node when it is missing or old', async () => {
+  for (const found of ['', 'v18.19.0\n']) {
+    const { sb, commands } = scripted([{ code: found ? 0 : 127, stdout: found, stderr: '' }, { code: 0, stdout: `${NODE_DIST.version}\n`, stderr: '' }]);
+    assert.equal(await ensureNode(sb), 'installed');
+    const script = commands[1].join(' ');
+    assert.ok(script.includes(`https://nodejs.org/dist/${NODE_DIST.version}/`), script);
+    assert.ok(script.includes(NODE_DIST.sha256.x64) && script.includes(NODE_DIST.sha256.arm64));
+    assert.match(script, /sha256sum -c/);
+  }
+});
+
+test('ensureNode reports a failed install with its output', async () => {
+  const { sb } = scripted([{ code: 127, stdout: '', stderr: '' }, { code: 1, stdout: '', stderr: 'FAILED checksum' }]);
+  await assert.rejects(ensureNode(sb), /could not install Node.*FAILED checksum/);
+});
+
+test('a sandbox where Node cannot be installed is destroyed, not leaked', async () => {
+  const { f, seen } = fakeApi({
+    'POST /sandboxes': () => ({ status: 201, json: running }),
+    'POST /sandboxes/sbx_1/exec': () => ({ json: { exit_code: 1, stdout: '', stderr: 'no network' } }),
+    'DELETE /sandboxes/sbx_1': () => ({ json: { ...running, status: 'destroying' } }),
+  });
+  await assert.rejects(createSandcoverySandbox({ apiKey: 'k', slugs: ['sandcovery/2x4'], ttlSeconds: 60, fetch: f }), /could not install Node/);
+  assert.ok(seen.some((s) => s.method === 'DELETE'));
 });

@@ -3,6 +3,7 @@ import { createSandcoverySandbox, type CreateAttempt } from './sandcovery.ts';
 import type { CreateOptions, Sandbox } from './sandbox.ts';
 
 const DEFAULT_ROUTE = 'sandcovery/2x4:fastest';
+const MAX_REASON = 300; // router errors list every provider; keep the timeline readable
 
 export type SandboxEvent =
   | { kind: 'attempt'; provider: string; ms: number; detail?: string }
@@ -35,7 +36,8 @@ export async function createSandbox(
       emit({ kind: 'attempt', provider: sb.provider, ms: Date.now() - t0, detail: describeAttempts(sb.attempts) });
       return sb;
     } catch (e) {
-      emit({ kind: 'fallback', from: 'sandcovery', to: 'docker', reason: e instanceof Error ? e.message : String(e) });
+      const reason = e instanceof Error ? e.message : String(e);
+      emit({ kind: 'fallback', from: 'sandcovery', to: 'docker', reason: reason.length > MAX_REASON ? `${reason.slice(0, MAX_REASON)}…` : reason });
     }
   }
 
