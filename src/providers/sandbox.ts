@@ -7,8 +7,8 @@ export interface Sandbox {
   /** Copy a local file or directory to an absolute path inside the sandbox. */
   upload(localPath: string, remotePath: string): Promise<void>;
   exec(command: string[], opts?: { timeoutMs?: number }): Promise<ExecResult>;
-  /** Copy a directory from inside the sandbox to a local directory. */
-  download(remoteDir: string, localDir: string): Promise<void>;
+  /** Copy one file out of the sandbox. */
+  download(remoteFile: string, localFile: string): Promise<void>;
   destroy(): Promise<void>;
 }
 

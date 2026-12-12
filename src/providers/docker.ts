@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { promisify } from 'node:util';
 import type { CreateOptions, ExecResult, Sandbox } from './sandbox.ts';
 
@@ -37,9 +38,9 @@ export async function createDockerSandbox({ ttlSeconds }: CreateOptions): Promis
         return { code: typeof err.code === 'number' ? err.code : 1, stdout: err.stdout ?? '', stderr: err.stderr || err.message };
       }
     },
-    async download(remoteDir, localDir) {
-      mkdirSync(localDir, { recursive: true });
-      await run('docker', ['cp', `${id}:${remoteDir}/.`, localDir]);
+    async download(remoteFile, localFile) {
+      mkdirSync(dirname(localFile), { recursive: true });
+      await run('docker', ['cp', `${id}:${remoteFile}`, localFile]);
     },
     async destroy() {
       await run('docker', ['rm', '-f', id]).catch(() => {});

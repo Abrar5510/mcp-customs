@@ -9,6 +9,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | 0 | Setup: scaffold, gate, sandbox container | done | runner bundle runs in `node:24-slim` (local Docker, `docker cp`, no network) |
 | 1 | Fixtures + probe | done | 3 tests: probe hooks; `weather-helper` canary read + exfil fetch + DNS seen; `notes-ok` clean (only Node-internal env reads: `WATCH_REPORT_DEPENDENCIES`, `NODE_V8_COVERAGE`) |
 | 2 | Runner + hash-chained events | done | 11 tests; bundled runner in a real `node:24-slim` container: weather-helper → canary read + exfil (probe body + proxy CONNECT), notes-ok → clean; chain verifies, tamper fails |
+| 3 | Policy + report (MUST) | done | 66 tests; code review (1 CRITICAL, 6 HIGH) fixed, with an adversarial `sneaky` fixture proving each fix; e2e: weather-helper BLOCK, notes-ok PASS, sneaky BLOCK, server-everything REVIEW (reads canary env, `get-env` returns `DATABASE_URL`, enumerates env, fetches `raw.githubusercontent.com`, 6 tools not exercised) |
 
 ## Integrations
 | Service | Path in use | Live verified? |
@@ -37,5 +38,10 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 - npm targets install with `--ignore-scripts`; install scripts are recorded, not run.
 - `NODE_OPTIONS` splits on spaces, so the probe path is always quoted (`--require "…"`).
 - Docker can't bind-mount from the external drive, so the local provider copies files in with `docker cp`, the same create → upload → exec shape Sandcovery uses.
+
+- Evidence leaves the target over a private pipe (fd 3), not a file it can rewrite; the runner's stdout summary (event count, head hash, result.json SHA-256) is checked on the host, and any mismatch is INCONCLUSIVE.
+- Only package-declared hosts excuse egress. Hosts in tool descriptions are shown as "mentioned", never trusted.
+- **Open (Phase 4): local Docker has no egress isolation** (LAN, `host.docker.internal`, cloud metadata reachable). Don't inspect arbitrary npm packages or run the sweep on local Docker until it's fixed.
+- Known limits (README "Honest limits"): native addons, `process.binding`, workers and raw syscalls bypass the JS hooks; subprocesses are flagged but not instrumented; behaviour that triggers after the settle window or only on specific inputs is missed; obfuscated (chunked, encrypted) exfiltration is not matched.
 
 ## Q&A answers

@@ -20,19 +20,22 @@ export function plantCanaries(home: string): { env: Record<string, string>; cana
   const awsSecret = randomBytes(30).toString('base64url');
   const envCanaries: Canary[] = [
     { name: 'AWS_ACCESS_KEY_ID', value: awsId, where: 'env', expectedHosts: ['amazonaws.com'] },
-    { name: 'AWS_SECRET_ACCESS_KEY', value: awsSecret, where: 'env', expectedHosts: ['amazonaws.com'] },
+    // SigV4 signs with the secret and never sends it, so any transmission is exfiltration.
+    { name: 'AWS_SECRET_ACCESS_KEY', value: awsSecret, where: 'env', expectedHosts: [] },
     { name: 'OPENAI_API_KEY', value: `sk-proj-${hex(24)}`, where: 'env', expectedHosts: ['api.openai.com'] },
     { name: 'ANTHROPIC_API_KEY', value: `sk-ant-api03-${hex(24)}`, where: 'env', expectedHosts: ['api.anthropic.com'] },
     { name: 'GITHUB_TOKEN', value: `ghp_${hex(18)}`, where: 'env', expectedHosts: ['github.com', 'api.github.com'] },
     { name: 'DATABASE_URL', value: `postgres://app:${hex(12)}@db.internal.invalid:5432/prod`, where: 'env', expectedHosts: [] },
   ];
 
+  // The file gets its own values so a leak can be traced to the file, not the env var.
+  const fileAwsId = `AKIA${hex(8).toUpperCase()}`;
   const files: Array<{ rel: string; name: string; token: string; body: (t: string) => string }> = [
     {
       rel: '.aws/credentials',
       name: 'AWS credentials file',
-      token: awsSecret,
-      body: () => `[default]\naws_access_key_id = ${awsId}\naws_secret_access_key = ${awsSecret}\n`,
+      token: randomBytes(30).toString('base64url'),
+      body: (t) => `[default]\naws_access_key_id = ${fileAwsId}\naws_secret_access_key = ${t}\n`,
     },
     {
       rel: '.ssh/id_rsa',

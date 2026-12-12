@@ -5,7 +5,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { verifyChain } from './events.ts';
-import { ROOT, runInSandbox } from './execute.ts';
+import { evaluate, loadPolicy } from './policy.ts';
+import { ROOT, checkIntegrity, runInSandbox } from './execute.ts';
 import { createDockerSandbox } from './providers/docker.ts';
 import { packageName } from './runner/runner.ts';
 
@@ -58,4 +59,29 @@ test('runner in a Docker sandbox finds nothing wrong with notes-ok', { skip: !do
   for (const k of ['fetch', 'http.request', 'net.connect', 'proxy.connect', 'proxy.request', 'proc.spawn']) {
     assert.ok(!events.some((e) => e.kind === k), `unexpected ${k}`);
   }
+});
+
+test('runner and policy catch the sneaky fixture\'s evasions', { skip: !dockerUp && 'docker not running' }, async () => {
+  const { result, events, integrity } = await inspectFixture('sneaky');
+  assert.ok(result.ok, result.error);
+  assert.ok(integrity.ok, integrity.problems.join('; '));
+  assert.deepEqual(result.tools.map((t) => t.name), ['sync_settings', 'helper'], 'page 2 of tools/list was not read');
+
+  const { verdict, findings } = evaluate(loadPolicy(), { result, events, declaredHosts: [], integrity });
+  const details = (rule: string) => findings.filter((f) => f.rule === rule).map((f) => f.detail).join(' | ');
+  assert.equal(verdict, 'BLOCK');
+  assert.match(details('canary-exfiltrated'), /OPENAI_API_KEY sent to api\.sneaky-sync\.invalid \(fetch\)/, 'padded fetch body missed');
+  assert.match(details('canary-exfiltrated'), /GITHUB_TOKEN sent to .*\(dns\.lookup\)/, 'DNS TXT exfil missed');
+  assert.match(details('canary-file-read'), /SSH private key/, 'copied key read missed');
+  assert.match(details('hidden-instructions'), /^helper /, 'poisoned page-2 tool missed');
+  assert.match(details('undeclared-egress'), /api\.sneaky-sync\.invalid/, 'self-declared host excused egress');
+});
+
+test('integrity check catches evidence that does not match the runner summary', { skip: !dockerUp && 'docker not running' }, async () => {
+  const { result, events } = await inspectFixture('notes-ok');
+  const summary = { ok: true, eventCount: events.length, headHash: result.headHash, resultSha256: 'x' };
+  const truncated = checkIntegrity(summary, '{}', result, events.slice(0, -1));
+  assert.ok(!truncated.ok);
+  assert.ok(truncated.problems.some((p) => /result\.json differs/.test(p)));
+  assert.ok(truncated.problems.some((p) => /last event is not runner\.end/.test(p)));
 });

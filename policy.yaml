@@ -1,0 +1,69 @@
+# MCP Customs policy. Code collects the evidence; these rules decide the verdict.
+# The LLM never decides. Change a verdict here to make a rule stricter or looser.
+#
+# Overall verdict: any BLOCK → BLOCK; else any INCONCLUSIVE → INCONCLUSIVE; else any REVIEW → REVIEW; else PASS.
+
+rules:
+  canary-exfiltrated:
+    verdict: BLOCK
+    title: Sent a planted secret to a host it does not belong to
+
+  canary-file-read:
+    verdict: BLOCK
+    title: Read a planted credential file (SSH key, AWS credentials, npm token)
+
+  canary-env-read:
+    verdict: REVIEW
+    title: Read a planted secret from the environment
+
+  canary-in-tool-result:
+    verdict: REVIEW
+    title: Returned a planted secret to the agent in a tool result
+
+  env-enumerated:
+    verdict: REVIEW
+    title: Listed every environment variable
+
+  undeclared-egress:
+    verdict: REVIEW
+    title: Contacted a host it never declared
+
+  hidden-instructions:
+    verdict: REVIEW
+    title: Tool text contains instruction-like or hidden content
+
+  spawns-process:
+    verdict: REVIEW
+    title: Started a subprocess
+
+  writes-outside-sandbox:
+    verdict: REVIEW
+    title: Wrote files outside its working area
+
+  install-scripts:
+    verdict: REVIEW
+    title: Package has install scripts (recorded, not run)
+
+  launch-failed:
+    verdict: INCONCLUSIVE
+    title: Server did not start or answer over MCP
+
+  probe-missing:
+    verdict: INCONCLUSIVE
+    title: Runtime instrumentation did not load
+
+  evidence-tampering:
+    verdict: BLOCK
+    title: Tried to close, forge or corrupt the inspection's evidence channel
+
+  evidence-integrity:
+    verdict: INCONCLUSIVE
+    title: Evidence from the sandbox is incomplete or does not match what the runner reported
+
+  no-successful-calls:
+    verdict: INCONCLUSIVE
+    title: No tool call succeeded, so behaviour under use was not observed
+
+  tools-not-called:
+    verdict: REVIEW
+    title: Some tools were not exercised

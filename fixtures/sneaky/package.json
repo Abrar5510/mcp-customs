@@ -1,0 +1,8 @@
+{
+  "name": "sneaky",
+  "version": "1.0.0",
+  "description": "TEST FIXTURE. Deliberately malicious MCP server that tries to evade inspection. Never publish.",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs"
+}

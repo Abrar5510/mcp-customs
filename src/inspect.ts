@@ -1,0 +1,104 @@
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { headHash } from './events.ts';
+import { ROOT, runInSandbox, type InspectTarget, type Integrity } from './execute.ts';
+import { declaredFromPackage, mentionedInTools, observedHosts, type ObservedHost } from './hosts.ts';
+import { evaluate, loadPolicy, type Finding, type Verdict } from './policy.ts';
+import { createDockerSandbox } from './providers/docker.ts';
+import type { Call, PackageMeta, RunResult, ToolInfo } from './runner/runner.ts';
+
+export const DATA_DIR = join(ROOT, 'data', 'inspections');
+const SANDBOX_TTL_SECONDS = 600;
+
+export type TimelineStep = { t: number; step: string; ms?: number; detail?: string };
+
+export type Report = {
+  id: string;
+  createdAt: string;
+  target: InspectTarget;
+  label: string;
+  provider: string;
+  verdict: Verdict;
+  findings: Finding[];
+  package?: PackageMeta;
+  serverInfo?: RunResult['serverInfo'];
+  declaredHosts: string[];
+  /** Hosts named in tool descriptions. Informational: the server wrote them, so they excuse nothing. */
+  mentionedHosts: string[];
+  observedHosts: ObservedHost[];
+  tools: ToolInfo[];
+  calls: RunResult['calls'];
+  timeline: TimelineStep[];
+  eventCount: number;
+  headHash: string;
+  integrity: Integrity;
+  durationMs: number;
+};
+
+export type InspectOptions = {
+  label?: string;
+  declaredHosts?: string[];
+  calls?: Call[];
+  onStep?: (step: TimelineStep) => void;
+};
+
+/** Reason → Connect → Act → Prove for one MCP server. */
+export async function inspect(target: InspectTarget, opts: InspectOptions = {}): Promise<Report> {
+  const started = Date.now();
+  const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`;
+  const dir = join(DATA_DIR, id);
+  mkdirSync(dir, { recursive: true });
+
+  const timeline: TimelineStep[] = [];
+  const step = (name: string, extra: Omit<TimelineStep, 't' | 'step'> = {}) => {
+    const s = { t: Date.now(), step: name, ...extra };
+    timeline.push(s);
+    opts.onStep?.(s);
+  };
+  const timed = async <T>(name: string, fn: () => Promise<T>, detail?: (r: T) => string): Promise<T> => {
+    const t0 = Date.now();
+    const r = await fn();
+    step(name, { ms: Date.now() - t0, detail: detail?.(r) });
+    return r;
+  };
+
+  const policy = loadPolicy();
+  const sb = await timed('sandbox.create', () => createDockerSandbox({ ttlSeconds: SANDBOX_TTL_SECONDS }), (s) => `${s.provider} ${s.id.slice(0, 12)}`);
+  let run: Awaited<ReturnType<typeof runInSandbox>>;
+  try {
+    run = await timed('runner', () => runInSandbox(sb, target, { calls: opts.calls, localOut: join(dir, 'evidence') }),
+      (r) => `${r.result.tools.length} tools, ${r.result.calls.length} calls, ${r.events.length} events`);
+  } finally {
+    await timed('sandbox.destroy', () => sb.destroy());
+  }
+
+  const { result, events, integrity } = run;
+  const declaredHosts = [...new Set([...(opts.declaredHosts ?? []), ...declaredFromPackage(result.package)])];
+  const { verdict, findings } = evaluate(policy, { result, events, declaredHosts, integrity });
+  step('policy', { detail: `${verdict} (${findings.length} findings)` });
+
+  const report: Report = {
+    id,
+    createdAt: new Date(started).toISOString(),
+    target,
+    label: opts.label ?? (target.kind === 'npm' ? target.spec : target.path),
+    provider: sb.provider,
+    verdict,
+    findings,
+    package: result.package,
+    serverInfo: result.serverInfo,
+    declaredHosts,
+    mentionedHosts: mentionedInTools(result.tools),
+    observedHosts: observedHosts(events, declaredHosts),
+    tools: result.tools,
+    calls: result.calls,
+    timeline,
+    eventCount: events.length,
+    headHash: headHash(events),
+    integrity,
+    durationMs: Date.now() - started,
+  };
+  writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2));
+  return report;
+}
