@@ -7,28 +7,32 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT, type InspectTarget } from './execute.ts';
 import { declaredFromPackage } from './hosts.ts';
-import { inspect, type Discovery, type Report } from './inspect.ts';
+import { trustedKeyId, verifyCertificate, type Certificate } from './cert.ts';
+import type { ChainedEvent } from './events.ts';
+import { inspect, KEYS_DIR, type Discovery, type Report } from './inspect.ts';
 import { describeRecord, resolveNeed, wellknownClient } from './wellknown.ts';
 
 const USAGE = `usage:
   customs inspect fixture:<name> | npm:<package[@version]> | wellknown:<handle> [--expect PASS,REVIEW] [--json]
   customs resolve "<need>"        find candidate MCP servers (Wellknown + npm)
+  customs verify <certificate.json> [--events <events.jsonl>]
   exit code without --expect: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { expect: { type: 'string' }, json: { type: 'boolean', default: false } },
+    options: { expect: { type: 'string' }, json: { type: 'boolean', default: false }, events: { type: 'string' } },
   });
   const [command, spec] = positionals;
-  if (!['inspect', 'resolve'].includes(command) || !spec) {
+  if (!['inspect', 'resolve', 'verify'].includes(command) || !spec) {
     console.error(USAGE);
     return 2;
   }
   const envFile = join(ROOT, '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
   if (command === 'resolve') return resolveCommand(spec, values.json);
+  if (command === 'verify') return verifyCommand(spec, values.events);
 
   bundle();
   const { target, declaredHosts, discovery } = await resolveTarget(spec);
@@ -50,6 +54,19 @@ async function main(argv: string[]): Promise<number> {
 }
 
 const EXIT_CODES: Record<Report['verdict'], number> = { PASS: 0, REVIEW: 3, INCONCLUSIVE: 4, BLOCK: 5 };
+
+function verifyCommand(certPath: string, eventsPath?: string): number {
+  const cert = JSON.parse(readFileSync(certPath, 'utf8')) as Certificate;
+  const events = eventsPath
+    ? readFileSync(eventsPath, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as ChainedEvent)
+    : undefined;
+  const trusted = trustedKeyId(KEYS_DIR);
+  const r = verifyCertificate(cert, { trustedKeyId: trusted, events });
+  const p = cert.payload;
+  console.log(`${r.valid ? 'VALID' : 'INVALID'}  ${p?.subject?.label} → ${p?.verdict}  (key ${p?.keyId}${trusted ? '' : ', no local issuer key to trust'}${events ? ', event log checked' : ''})`);
+  for (const problem of r.problems) console.log(`  ✗ ${problem}`);
+  return r.valid ? 0 : 1;
+}
 
 async function resolveCommand(need: string, json: boolean): Promise<number> {
   const r = await resolveNeed(need, { apiKey: process.env.WELLKNOWN_API_KEY });
