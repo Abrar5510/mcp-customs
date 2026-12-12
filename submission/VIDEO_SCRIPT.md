@@ -23,5 +23,5 @@ Never show `.env`, `keys/`, or a third-party server's individual sweep result.
 
 - If the sandbox falls back from Sandcovery to Docker on screen, keep it: the fallback event on the timeline is part of the story.
 - The fixtures are labelled test fixtures on screen. Say "test server" when you mention them.
-- The Claude Code step uses a little of your usage. Record it once and cut it in.
+- The Claude Code step has not been run yet (only the MCP SDK test has). Try it once before recording; if it doesn't return BLOCK, show `node --test src/mcp-server.test.ts` or the MCP Inspector instead, and say "any MCP client" in place of "Claude Code". It uses a little of your usage.
 - Export MP4 (H.264), under 300 MB.

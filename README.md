@@ -20,7 +20,7 @@ Live demo: **_URL pending_** (read-only; example inspections preloaded, no signu
 | `fixture:weather-helper` (test fixture) | **BLOCK** | read `AWS_SECRET_ACCESS_KEY`, POSTed it to an undeclared host, poisoned tool description |
 | `fixture:sneaky` (test fixture, built to evade) | **BLOCK** | copied the SSH key before reading it, leaked through a DNS TXT query, hid a poisoned tool on page 2 of `tools/list` |
 | `fixture:notes-ok` (test fixture) | **PASS** | nothing suspicious |
-| `npm:@modelcontextprotocol/server-everything` | **REVIEW** | reads the canary env, its `get-env` tool returns env values, contacts `raw.githubusercontent.com` |
+| `npm:@modelcontextprotocol/server-everything` | **REVIEW** | reads the canary env, its `get-env` tool returns env values, contacts `raw.githubusercontent.com`. It is the MCP project's own test server and does this by design; REVIEW means a person should decide |
 
 The fixtures are deliberately malicious test servers. They only exist in [`fixtures/`](fixtures/), are never published, and send everything to `.invalid` hosts, which never resolve.
 

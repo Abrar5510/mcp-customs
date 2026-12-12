@@ -51,7 +51,7 @@
   <h1>MCP <span class="accent">Customs</span></h1>
   <p class="lede" style="font-size:52px;color:var(--ink);font-weight:600;max-width:1500px">Wellknown checks that a tool is alive.<br>Customs checks that it's honest.</p>
   <div style="margin-top:70px;display:flex;gap:18px"><span class="badge PASS">PASS</span><span class="badge REVIEW">REVIEW</span><span class="badge BLOCK">BLOCK</span><span class="badge INCONCLUSIVE">INCONCLUSIVE</span></div>
-  <div class="foot"><span class="brand">MCP <b>Customs</b></span><span>Wellknown · Sandcovery · Claude</span></div>
+  <div class="foot"><span class="brand">MCP <b>Customs</b></span><span>Wellknown · Sandcovery · MCP</span></div>
 </section>
 
 <section class="slide">
@@ -129,12 +129,13 @@ host checks chain, count, head hash, result SHA-256 ─▶ <b>policy.yaml</b> �
 
 <section class="slide">
   <div class="kicker">Agents call it over MCP</div>
-  <h2>Claude Code asks Customs before it installs a server.</h2>
+  <h2>Agents can ask Customs before they install a server.</h2>
   <div class="cols c2" style="align-items:start">
     <div class="term"><span class="dim">// .mcp.json</span><br>{ "mcpServers": { "customs": {<br>&nbsp;&nbsp;"command": "node",<br>&nbsp;&nbsp;"args": ["src/cli.ts", "mcp"] } } }<br><br><span class="dim">→ customs_inspect("fixture:weather-helper")</span><br><span class="red">BLOCK</span> fixture:weather-helper<br>- [BLOCK] canary-exfiltrated</div>
     <div><ul class="plain">
       <li><code>customs_inspect(target)</code>: verdict, rule ids, signed certificate.</li>
       <li><code>customs_verify(certificate, events?)</code></li>
+      <li>Tested end to end with the MCP SDK client over stdio; the repo's <code>.mcp.json</code> registers it for Claude Code.</li>
       <li>The calling agent gets rule ids and our own titles only, never the inspected server's text, so a poisoned description can't prompt-inject it.</li>
     </ul></div>
   </div>
