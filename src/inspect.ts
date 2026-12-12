@@ -11,6 +11,9 @@ import type { Call, PackageMeta, RunResult, ToolInfo } from './runner/runner.ts'
 export const DATA_DIR = join(ROOT, 'data', 'inspections');
 const SANDBOX_TTL_SECONDS = 300; // Sandcovery's trial tier caps TTL at ~300 s
 
+/** Where the server was found, and what the index said about it before we looked. */
+export type Discovery = { source: 'wellknown'; handle: string; url?: string; status?: string; claimed?: boolean };
+
 export type TimelineStep = { t: number; step: string; ms?: number; detail?: string };
 
 export type Report = {
@@ -18,6 +21,7 @@ export type Report = {
   createdAt: string;
   target: InspectTarget;
   label: string;
+  discovery?: Discovery;
   provider: string;
   /** Estimated sandbox cost, when the provider reports one. */
   costMicroUsd?: number;
@@ -41,6 +45,7 @@ export type Report = {
 export type InspectOptions = {
   label?: string;
   declaredHosts?: string[];
+  discovery?: Discovery;
   calls?: Call[];
   onStep?: (step: TimelineStep) => void;
 };
@@ -92,6 +97,7 @@ export async function inspect(target: InspectTarget, opts: InspectOptions = {}):
     createdAt: new Date(started).toISOString(),
     target,
     label: opts.label ?? (target.kind === 'npm' ? target.spec : target.path),
+    discovery: opts.discovery,
     provider: sb.provider,
     costMicroUsd,
     verdict,

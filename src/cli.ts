@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-// customs inspect <fixture:NAME | npm:SPEC> [--expect PASS,REVIEW] [--json]
+// customs inspect <fixture:NAME | npm:SPEC | wellknown:HANDLE> [--expect PASS,REVIEW] [--json]
+// customs resolve "<need>"
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT, type InspectTarget } from './execute.ts';
 import { declaredFromPackage } from './hosts.ts';
-import { inspect, type Report } from './inspect.ts';
+import { inspect, type Discovery, type Report } from './inspect.ts';
+import { describeRecord, resolveNeed, wellknownClient } from './wellknown.ts';
 
 const USAGE = `usage:
-  customs inspect fixture:<name> | npm:<package[@version]> [--expect PASS,REVIEW] [--json]
+  customs inspect fixture:<name> | npm:<package[@version]> | wellknown:<handle> [--expect PASS,REVIEW] [--json]
+  customs resolve "<need>"        find candidate MCP servers (Wellknown + npm)
   exit code without --expect: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5`;
 
 async function main(argv: string[]): Promise<number> {
@@ -19,18 +22,20 @@ async function main(argv: string[]): Promise<number> {
     options: { expect: { type: 'string' }, json: { type: 'boolean', default: false } },
   });
   const [command, spec] = positionals;
-  if (command !== 'inspect' || !spec) {
+  if (!['inspect', 'resolve'].includes(command) || !spec) {
     console.error(USAGE);
     return 2;
   }
-
   const envFile = join(ROOT, '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
+  if (command === 'resolve') return resolveCommand(spec, values.json);
+
   bundle();
-  const { target, declaredHosts } = resolveTarget(spec);
+  const { target, declaredHosts, discovery } = await resolveTarget(spec);
   const report = await inspect(target, {
     label: spec,
     declaredHosts,
+    discovery,
     onStep: values.json ? undefined : (s) => console.error(`  · ${s.step}${s.ms !== undefined ? ` ${s.ms}ms` : ''}${s.detail ? `  ${s.detail}` : ''}`),
   });
   console.log(values.json ? JSON.stringify(report, null, 2) : summary(report));
@@ -46,8 +51,30 @@ async function main(argv: string[]): Promise<number> {
 
 const EXIT_CODES: Record<Report['verdict'], number> = { PASS: 0, REVIEW: 3, INCONCLUSIVE: 4, BLOCK: 5 };
 
-function resolveTarget(spec: string): { target: InspectTarget; declaredHosts: string[] } {
+async function resolveCommand(need: string, json: boolean): Promise<number> {
+  const r = await resolveNeed(need, { apiKey: process.env.WELLKNOWN_API_KEY });
+  if (json) { console.log(JSON.stringify(r, null, 2)); return 0; }
+  console.log(`sources: wellknown ${r.sources.wellknown}, npm ${r.sources.npm}`);
+  for (const c of r.candidates) {
+    const how = c.npm ? `customs inspect ${c.handle ? `wellknown:${c.handle}` : `npm:${c.npm}`}` : `remote ${c.endpoint ?? ''} (not inspectable in a sandbox)`;
+    console.log(`  ${c.source.padEnd(9)} ${(c.status ?? '-').padEnd(7)} ${c.name}  ${c.summary?.slice(0, 70) ?? ''}\n            → ${how}`);
+  }
+  return r.candidates.length ? 0 : 1;
+}
+
+async function resolveTarget(spec: string): Promise<{ target: InspectTarget; declaredHosts: string[]; discovery?: Discovery }> {
   if (spec.startsWith('npm:')) return { target: { kind: 'npm', spec: spec.slice(4) }, declaredHosts: [] };
+  if (spec.startsWith('wellknown:')) {
+    const handle = spec.slice(10);
+    const record = await wellknownClient({ apiKey: process.env.WELLKNOWN_API_KEY }).agent(handle);
+    const { npm, declaredHosts } = describeRecord(record);
+    if (!npm) throw new Error(`${handle} is not distributed as an npm package, so it can't be run in a sandbox`);
+    return {
+      target: { kind: 'npm', spec: npm },
+      declaredHosts,
+      discovery: { source: 'wellknown', handle, url: record.url, status: record.observed?.status, claimed: record.verification?.claimed },
+    };
+  }
   if (spec.startsWith('fixture:')) {
     const name = spec.slice(8);
     if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`bad fixture name: ${name}`);

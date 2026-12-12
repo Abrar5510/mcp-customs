@@ -10,14 +10,15 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | 1 | Fixtures + probe | done | 3 tests: probe hooks; `weather-helper` canary read + exfil fetch + DNS seen; `notes-ok` clean (only Node-internal env reads: `WATCH_REPORT_DEPENDENCIES`, `NODE_V8_COVERAGE`) |
 | 2 | Runner + hash-chained events | done | 11 tests; bundled runner in a real `node:24-slim` container: weather-helper → canary read + exfil (probe body + proxy CONNECT), notes-ok → clean; chain verifies, tamper fails |
 | 3 | Policy + report (MUST) | done | 66 tests; code review (1 CRITICAL, 6 HIGH) fixed, with an adversarial `sneaky` fixture proving each fix; e2e: weather-helper BLOCK, notes-ok PASS, sneaky BLOCK, server-everything REVIEW (reads canary env, `get-env` returns `DATABASE_URL`, enumerates env, fetches `raw.githubusercontent.com`, 6 tools not exercised) |
-| 4 | Sandcovery provider + fallback | done (Sandcovery not live yet) | 72 tests; Sandcovery client against a fake API (create → poll → running, attempts kept, failure reasons, files/exec/destroy); chain Sandcovery → Docker with `sandbox.fallback` on the timeline; local Docker now cut off the network after install (`isolate()`, test proves 1.1.1.1 unreachable); e2e verdicts unchanged |
+| 4 | Sandcovery provider + fallback | done (Sandcovery not live yet) | 70 tests; Sandcovery client against a fake API (create → poll → running, attempts kept, failure reasons, files/exec/destroy); chain Sandcovery → Docker with `sandbox.fallback` on the timeline; local Docker now cut off the network after install (`isolate()`, test proves 1.1.1.1 unreachable); e2e verdicts unchanged |
+| 5 | Wellknown + npm discovery | done | 77 tests on saved live responses (`fixtures/wellknown/`); `customs resolve postgres` live → npm candidates (Wellknown search timed out); `customs inspect wellknown:adeu` live: record → `npm:@adeu/mcp-server` → sandbox → INCONCLUSIVE (all 6 calls failed on placeholder args; Phase 6 planner target) |
 
 ## Integrations
 | Service | Path in use | Live verified? |
 |---|---|---|
 | Sandbox | local Docker (`node:24-slim`) | fallback |
 | Sandcovery | wired; used when `SANDCOVERY_API_KEY` is set (route `SANDCOVERY_ROUTE`), else Docker | no: fake-API tests only. Needs your key (U1) or OK for an accountless trial key |
-| Wellknown | not wired yet (Phase 5); API did not answer at 07:32 PKT Dec 12 | no |
+| Wellknown | search, agent records, feed (`npm:` endpoints = inspectable) | partly: records + feed live (< 1 s); search answered once in 23 s, then timed out twice; npm search covers it |
 | LLM | not wired yet (Phase 6) | no |
 | Hosting | not wired yet (Phase 10) | no |
 
@@ -45,5 +46,8 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 - Local Docker: npm installs run with the network on (`--ignore-scripts`), then the container is disconnected before the target starts. The target's egress attempts are still recorded (probe + in-sandbox proxy), they just fail. Sandcovery runs keep egress (their VM is the isolation).
 - CLI exit codes without `--expect`: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5.
 - Known limits (README "Honest limits"): native addons, `process.binding`, workers and raw syscalls bypass the JS hooks; subprocesses are flagged but not instrumented; behaviour that triggers after the settle window or only on specific inputs is missed; obfuscated (chunked, encrypted) exfiltration is not matched.
+
+- Wellknown marks npm-distributed servers `status: unknown`, `observed.package: null` ("no network endpoint to check"). An inspection is exactly the observed evidence it lacks.
+- Liveness is shown on the report (`discovery.status`), not used as a verdict rule: "unknown" is normal for packages.
 
 ## Q&A answers
