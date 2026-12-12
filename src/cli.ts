@@ -16,6 +16,7 @@ const USAGE = `usage:
   customs resolve "<need>"        find candidate MCP servers (Wellknown + npm)
   customs verify <certificate.json> [--events <events.jsonl>]
   customs serve [port]            web app (default port: $PORT or 8787)
+  customs mcp                     MCP server on stdio (tools: customs_inspect, customs_verify)
   exit code without --expect: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5`;
 
 async function main(argv: string[]): Promise<number> {
@@ -27,6 +28,10 @@ async function main(argv: string[]): Promise<number> {
   const [command, spec] = positionals;
   const envFile = join(ROOT, '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
+  if (command === 'mcp') {
+    await (await import('./mcp-server.ts')).startMcpServer();
+    return new Promise<number>(() => {}); // runs until the client disconnects
+  }
   if (command === 'serve') {
     (await import('./web.ts')).startServer(Number(spec || process.env.PORT || DEFAULT_PORT));
     return new Promise<number>(() => {}); // runs until stopped

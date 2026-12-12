@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "customs": {
+      "command": "node",
+      "args": ["src/cli.ts", "mcp"]
+    }
+  }
+}
