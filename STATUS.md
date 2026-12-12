@@ -12,6 +12,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | 3 | Policy + report (MUST) | done | 66 tests; code review (1 CRITICAL, 6 HIGH) fixed, with an adversarial `sneaky` fixture proving each fix; e2e: weather-helper BLOCK, notes-ok PASS, sneaky BLOCK, server-everything REVIEW (reads canary env, `get-env` returns `DATABASE_URL`, enumerates env, fetches `raw.githubusercontent.com`, 6 tools not exercised) |
 | 4 | Sandcovery provider + fallback | done (Sandcovery not live yet) | 70 tests; Sandcovery client against a fake API (create → poll → running, attempts kept, failure reasons, files/exec/destroy); chain Sandcovery → Docker with `sandbox.fallback` on the timeline; local Docker now cut off the network after install (`isolate()`, test proves 1.1.1.1 unreachable); e2e verdicts unchanged |
 | 5 | Wellknown + npm discovery | done | 77 tests on saved live responses (`fixtures/wellknown/`); `customs resolve postgres` live → npm candidates (Wellknown search timed out); `customs inspect wellknown:adeu` live: record → `npm:@adeu/mcp-server` → sandbox → INCONCLUSIVE (all 6 calls failed on placeholder args; Phase 6 planner target) |
+| 6 | LLM planner | done (not live yet) | 82 tests; `claude-haiku-5-5` via `messages.parse` + zod structured output proposes arguments per tool, each checked against the tool's input schema (bad → schema example, with the reason kept); a listing pass (0 calls) runs first in the same sandbox so the key never enters it; Docker test proves planned args reach the main run; e2e passes with no key |
 
 ## Integrations
 | Service | Path in use | Live verified? |
@@ -19,7 +20,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | Sandbox | local Docker (`node:24-slim`) | fallback |
 | Sandcovery | wired; used when `SANDCOVERY_API_KEY` is set (route `SANDCOVERY_ROUTE`), else Docker | no: fake-API tests only. Needs your key (U1) or OK for an accountless trial key |
 | Wellknown | search, agent records, feed (`npm:` endpoints = inspectable) | partly: records + feed live (< 1 s); search answered once in 23 s, then timed out twice; npm search covers it |
-| LLM | not wired yet (Phase 6) | no |
+| LLM | Claude `claude-haiku-5-5` planner when `ANTHROPIC_API_KEY` is set (`CUSTOMS_PLANNER=off` disables), else schema examples | no: fake-client tests only; needs U3 |
 | Hosting | not wired yet (Phase 10) | no |
 
 ## Your lane (drop keys in `.env`, copied from `.env.example`)
@@ -49,5 +50,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 
 - Wellknown marks npm-distributed servers `status: unknown`, `observed.package: null` ("no network endpoint to check"). An inspection is exactly the observed evidence it lacks.
 - Liveness is shown on the report (`discovery.status`), not used as a verdict rule: "unknown" is normal for packages.
+
+- The planner only picks inputs and notes concerns on the report; it never sets a verdict. Tool text is passed to it as untrusted data.
 
 ## Q&A answers

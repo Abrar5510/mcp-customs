@@ -97,3 +97,23 @@ test('an isolated Docker sandbox cannot reach the network', { skip: !dockerUp &&
     await sb.destroy();
   }
 });
+
+test('a planning pass lists tools first, then the main run uses the planned arguments', { skip: !dockerUp && 'docker not running' }, async () => {
+  const sb = await createDockerSandbox({ ttlSeconds: 120 });
+  try {
+    const seenTools: string[] = [];
+    const { result, integrity } = await runInSandbox(sb, { kind: 'file', path: join(ROOT, 'dist', 'fixtures', 'notes-ok.mjs') }, {
+      localOut: mkdtempSync(join(tmpdir(), 'customs-plan-')),
+      plan: async (tools) => {
+        seenTools.push(...tools.map((t) => t.name));
+        return [{ tool: 'add_note', arguments: { text: 'planned by the test' } }];
+      },
+    });
+    assert.ok(integrity.ok, integrity.problems.join('; '));
+    assert.deepEqual(seenTools, ['add_note', 'list_notes']);
+    assert.deepEqual(result.calls.find((c) => c.tool === 'add_note')?.arguments, { text: 'planned by the test' });
+    assert.match(result.calls.find((c) => c.tool === 'list_notes')?.text ?? '', /planned by the test/);
+  } finally {
+    await sb.destroy();
+  }
+});

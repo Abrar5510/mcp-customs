@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { headHash, verifyChain, type ChainedEvent } from './events.ts';
 import type { Sandbox } from './providers/sandbox.ts';
-import type { Call, Job, RunResult, RunSummary } from './runner/runner.ts';
+import type { Call, Job, RunResult, RunSummary, ToolInfo } from './runner/runner.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const RUNNER_BUNDLE = join(ROOT, 'dist', 'runner.cjs');
@@ -20,20 +20,39 @@ export type Integrity = { ok: boolean; problems: string[] };
 
 export type SandboxRun = { result: RunResult; events: ChainedEvent[]; integrity: Integrity };
 
+export type RunOptions = {
+  calls?: Call[];
+  localOut: string;
+  /** When set, a first pass lists the tools (no calls) and this chooses the arguments for the main run. */
+  plan?: (tools: ToolInfo[]) => Promise<Call[]>;
+};
+
 /** Uploads the runner (and a local target), runs it in the sandbox, and brings back the evidence. */
-export async function runInSandbox(sb: Sandbox, target: InspectTarget, opts: { calls?: Call[]; localOut: string }): Promise<SandboxRun> {
+export async function runInSandbox(sb: Sandbox, target: InspectTarget, opts: RunOptions): Promise<SandboxRun> {
   await must(sb.exec(['mkdir', '-p', `${REMOTE}/w`]), 'prepare sandbox');
   await sb.upload(RUNNER_BUNDLE, `${REMOTE}/runner.cjs`);
 
-  let job: Job;
+  let runTarget: Job['target'];
   if (target.kind === 'file') {
     await sb.upload(target.path, `${REMOTE}/target.mjs`);
-    job = { target: { kind: 'path', entry: `${REMOTE}/target.mjs` }, workDir: `${REMOTE}/w`, calls: opts.calls };
+    runTarget = { kind: 'path', entry: `${REMOTE}/target.mjs` };
   } else {
     await installNpm(sb, target.spec);
-    job = { target: { kind: 'npm', spec: target.spec }, workDir: `${REMOTE}/w`, calls: opts.calls };
+    runTarget = { kind: 'npm', spec: target.spec };
   }
   await sb.isolate?.();
+
+  let calls = opts.calls;
+  if (opts.plan) {
+    const listing = await runJob(sb, { target: runTarget, workDir: `${REMOTE}/w`, maxCalls: 0 }, join(opts.localOut, 'listing'));
+    if (listing.result.ok && listing.result.tools.length) calls = await opts.plan(listing.result.tools);
+  }
+  const { result, events, integrity } = await runJob(sb, { target: runTarget, workDir: `${REMOTE}/w`, calls }, opts.localOut);
+  return { result, events, integrity };
+}
+
+/** One runner execution: upload the job, run it, download and cross-check the evidence. */
+async function runJob(sb: Sandbox, job: Job, localOut: string): Promise<SandboxRun> {
   const jobDir = mkdtempSync(join(tmpdir(), 'customs-job-'));
   try {
     writeFileSync(join(jobDir, 'job.json'), JSON.stringify(job));
@@ -46,9 +65,9 @@ export async function runInSandbox(sb: Sandbox, target: InspectTarget, opts: { c
   if (exec.code !== 0) throw new Error(`runner failed in sandbox (exit ${exec.code}): ${exec.stderr.slice(-1000)}`);
   const summary = parseSummary(exec.stdout);
 
-  mkdirSync(opts.localOut, { recursive: true });
-  const resultPath = join(opts.localOut, 'result.json');
-  const eventsPath = join(opts.localOut, 'events.jsonl');
+  mkdirSync(localOut, { recursive: true });
+  const resultPath = join(localOut, 'result.json');
+  const eventsPath = join(localOut, 'events.jsonl');
   await sb.download(`${REMOTE}/w/out/result.json`, resultPath);
   await sb.download(`${REMOTE}/w/out/events.jsonl`, eventsPath);
   for (const p of [resultPath, eventsPath]) {

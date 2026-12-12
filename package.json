@@ -13,6 +13,7 @@
     "e2e": "bash scripts/e2e.sh"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "hono": "^5.0.1",

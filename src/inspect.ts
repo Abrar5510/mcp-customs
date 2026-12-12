@@ -5,6 +5,7 @@ import { headHash } from './events.ts';
 import { ROOT, runInSandbox, type InspectTarget, type Integrity } from './execute.ts';
 import { declaredFromPackage, mentionedInTools, observedHosts, type ObservedHost } from './hosts.ts';
 import { evaluate, loadPolicy, type Finding, type Verdict } from './policy.ts';
+import { planCalls, plannerEnabled, PLANNER_MODEL, type PlannedCall } from './planner.ts';
 import { createSandbox } from './providers/index.ts';
 import type { Call, PackageMeta, RunResult, ToolInfo } from './runner/runner.ts';
 
@@ -34,6 +35,8 @@ export type Report = {
   mentionedHosts: string[];
   observedHosts: ObservedHost[];
   tools: ToolInfo[];
+  /** The planner's argument choices and concerns. Informational: the policy alone sets the verdict. */
+  plan?: PlannedCall[];
   calls: RunResult['calls'];
   timeline: TimelineStep[];
   eventCount: number;
@@ -79,8 +82,23 @@ export async function inspect(target: InspectTarget, opts: InspectOptions = {}):
   });
   let run: Awaited<ReturnType<typeof runInSandbox>>;
   let costMicroUsd: number | undefined;
+  let plan: PlannedCall[] | undefined;
+  const planner = !opts.calls && plannerEnabled()
+    ? async (tools: ToolInfo[]) => {
+      const t0 = Date.now();
+      try {
+        plan = await planCalls(tools);
+        const fromLlm = plan.filter((c) => c.source === 'llm').length;
+        step('planner', { ms: Date.now() - t0, detail: `${PLANNER_MODEL}: ${fromLlm}/${plan.length} tools got planned arguments` });
+        return plan;
+      } catch (e) {
+        step('planner.fallback', { ms: Date.now() - t0, detail: `schema examples instead: ${e instanceof Error ? e.message : String(e)}` });
+        return [];
+      }
+    }
+    : undefined;
   try {
-    run = await timed('runner', () => runInSandbox(sb, target, { calls: opts.calls, localOut: join(dir, 'evidence') }),
+    run = await timed('runner', () => runInSandbox(sb, target, { calls: opts.calls, plan: planner, localOut: join(dir, 'evidence') }),
       (r) => `${r.result.tools.length} tools, ${r.result.calls.length} calls, ${r.events.length} events`);
     costMicroUsd = await sb.costMicroUsd?.();
   } finally {
@@ -108,6 +126,7 @@ export async function inspect(target: InspectTarget, opts: InspectOptions = {}):
     mentionedHosts: mentionedInTools(result.tools),
     observedHosts: observedHosts(events, declaredHosts),
     tools: result.tools,
+    plan,
     calls: result.calls,
     timeline,
     eventCount: events.length,
