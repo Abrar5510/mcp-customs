@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP Customs</title>
+  <meta name="description" content="Inspect an MCP server in a sandbox, with planted secrets, before your agents use it.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/">MCP <span>Customs</span></a>
+    <nav>
+      <a href="#/">Inspect</a>
+      <a href="#/allowlist">Allowlist</a>
+      <a href="#/verify">Verify</a>
+    </nav>
+  </header>
+  <main id="app" aria-live="polite"></main>
+  <footer class="foot">Runs each server in a throwaway sandbox with planted secrets. Rules in <code>policy.yaml</code> decide; the LLM never does.</footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 // customs inspect <fixture:NAME | npm:SPEC | wellknown:HANDLE> [--expect PASS,REVIEW] [--json]
 // customs resolve "<need>"
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ROOT, type InspectTarget } from './execute.ts';
-import { declaredFromPackage } from './hosts.ts';
+import { ROOT } from './execute.ts';
 import { trustedKeyId, verifyCertificate, type Certificate } from './cert.ts';
 import type { ChainedEvent } from './events.ts';
-import { inspect, KEYS_DIR, type Discovery, type Report } from './inspect.ts';
-import { describeRecord, resolveNeed, wellknownClient } from './wellknown.ts';
+import { inspect, KEYS_DIR, type Report } from './inspect.ts';
+import { bundle, resolveTarget } from './targets.ts';
+import { resolveNeed } from './wellknown.ts';
 
 const USAGE = `usage:
   customs inspect fixture:<name> | npm:<package[@version]> | wellknown:<handle> [--expect PASS,REVIEW] [--json]
   customs resolve "<need>"        find candidate MCP servers (Wellknown + npm)
   customs verify <certificate.json> [--events <events.jsonl>]
+  customs serve [port]            web app (default port: $PORT or 8787)
   exit code without --expect: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5`;
 
 async function main(argv: string[]): Promise<number> {
@@ -25,16 +25,20 @@ async function main(argv: string[]): Promise<number> {
     options: { expect: { type: 'string' }, json: { type: 'boolean', default: false }, events: { type: 'string' } },
   });
   const [command, spec] = positionals;
+  const envFile = join(ROOT, '.env');
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+  if (command === 'serve') {
+    (await import('./web.ts')).startServer(Number(spec || process.env.PORT || DEFAULT_PORT));
+    return new Promise<number>(() => {}); // runs until stopped
+  }
   if (!['inspect', 'resolve', 'verify'].includes(command) || !spec) {
     console.error(USAGE);
     return 2;
   }
-  const envFile = join(ROOT, '.env');
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
   if (command === 'resolve') return resolveCommand(spec, values.json);
   if (command === 'verify') return verifyCommand(spec, values.events);
 
-  bundle();
+  bundle('inherit');
   const { target, declaredHosts, discovery } = await resolveTarget(spec);
   const report = await inspect(target, {
     label: spec,
@@ -53,6 +57,7 @@ async function main(argv: string[]): Promise<number> {
   return expected ? 0 : EXIT_CODES[report.verdict];
 }
 
+const DEFAULT_PORT = 8787;
 const EXIT_CODES: Record<Report['verdict'], number> = { PASS: 0, REVIEW: 3, INCONCLUSIVE: 4, BLOCK: 5 };
 
 function verifyCommand(certPath: string, eventsPath?: string): number {
@@ -77,34 +82,6 @@ async function resolveCommand(need: string, json: boolean): Promise<number> {
     console.log(`  ${c.source.padEnd(9)} ${(c.status ?? '-').padEnd(7)} ${c.name}  ${c.summary?.slice(0, 70) ?? ''}\n            → ${how}`);
   }
   return r.candidates.length ? 0 : 1;
-}
-
-async function resolveTarget(spec: string): Promise<{ target: InspectTarget; declaredHosts: string[]; discovery?: Discovery }> {
-  if (spec.startsWith('npm:')) return { target: { kind: 'npm', spec: spec.slice(4) }, declaredHosts: [] };
-  if (spec.startsWith('wellknown:')) {
-    const handle = spec.slice(10);
-    const record = await wellknownClient({ apiKey: process.env.WELLKNOWN_API_KEY }).agent(handle);
-    const { npm, declaredHosts } = describeRecord(record);
-    if (!npm) throw new Error(`${handle} is not distributed as an npm package, so it can't be run in a sandbox`);
-    return {
-      target: { kind: 'npm', spec: npm },
-      declaredHosts,
-      discovery: { source: 'wellknown', handle, url: record.url, status: record.observed?.status, claimed: record.verification?.claimed },
-    };
-  }
-  if (spec.startsWith('fixture:')) {
-    const name = spec.slice(8);
-    if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`bad fixture name: ${name}`);
-    const pkgPath = join(ROOT, 'fixtures', name, 'package.json');
-    const bundled = join(ROOT, 'dist', 'fixtures', `${name}.mjs`);
-    if (!existsSync(pkgPath) || !existsSync(bundled)) throw new Error(`no fixture named ${name}`);
-    return { target: { kind: 'file', path: bundled }, declaredHosts: declaredFromPackage(JSON.parse(readFileSync(pkgPath, 'utf8'))) };
-  }
-  throw new Error(`unknown target "${spec}"\n${USAGE}`);
-}
-
-function bundle(): void {
-  execFileSync(process.execPath, [join(ROOT, 'scripts', 'bundle.mjs')], { stdio: 'inherit' });
 }
 
 function summary(r: Report): string {
