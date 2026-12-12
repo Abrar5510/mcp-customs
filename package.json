@@ -1,0 +1,27 @@
+{
+  "name": "mcp-customs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Inspect MCP servers in a disposable sandbox before your agents trust them.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
+    "bundle": "esbuild src/runner/runner.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/runner.cjs --log-level=warning",
+    "e2e": "bash scripts/e2e.sh"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^5.0.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
