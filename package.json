@@ -10,7 +10,8 @@
   "scripts": {
     "check": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
     "bundle": "node scripts/bundle.mjs",
-    "e2e": "bash scripts/e2e.sh"
+    "e2e": "bash scripts/e2e.sh",
+    "seed-demo": "node scripts/seed-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

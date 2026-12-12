@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { join, relative } from 'node:path';
 import { z } from 'zod';
-import { trustedKeyId, verifyCertificate, type Certificate } from './cert.ts';
+import { trustedIssuer, verifyCertificate, type Certificate } from './cert.ts';
 import type { ChainedEvent } from './events.ts';
 import { ROOT } from './execute.ts';
 import { DATA_DIR, KEYS_DIR, type Report } from './inspect.ts';
@@ -74,7 +74,7 @@ export function createCustomsServer(opts: { inspectTarget?: InspectFn } = {}): M
     },
   }, async ({ certificate, events }) => {
     const cert = parseCertificate(certificate);
-    const r = verifyCertificate(cert, { trustedKeyId: trustedKeyId(KEYS_DIR), events: parseEvents(events) });
+    const r = verifyCertificate(cert, { trustedKeyId: trustedIssuer(KEYS_DIR), events: parseEvents(events) });
     const p = cert.payload;
     const text = [`${r.valid ? 'VALID' : 'INVALID'} ${p.subject?.label} → ${p.verdict} (key ${p.keyId})`, ...r.problems.map((x) => `- ${x}`)].join('\n');
     return { content: [{ type: 'text', text }], structuredContent: { valid: r.valid, problems: r.problems, verdict: p.verdict } };

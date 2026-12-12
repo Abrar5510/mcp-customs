@@ -55,6 +55,14 @@ export function trustedKeyId(dir: string): string | undefined {
   return existsSync(path) ? keyIdOf(createPublicKey(createPrivateKey(readFileSync(path)))) : undefined;
 }
 
+/**
+ * The key id certificates must be signed by: this installation's own key, or for a deployment that
+ * only verifies (no private key on the server), the public id in CUSTOMS_TRUSTED_KEY_ID.
+ */
+export function trustedIssuer(keysDir: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return trustedKeyId(keysDir) ?? (env.CUSTOMS_TRUSTED_KEY_ID?.trim() || undefined);
+}
+
 export function issueCertificate(payload: Omit<CertificatePayload, 'v' | 'issuer' | 'keyId'>, key: SigningKey): Certificate {
   const full: CertificatePayload = { v: 1, issuer: 'mcp-customs', keyId: key.keyId, ...payload };
   return {
@@ -67,8 +75,8 @@ export function issueCertificate(payload: Omit<CertificatePayload, 'v' | 'issuer
 export type VerifyResult = { valid: boolean; problems: string[] };
 
 /**
- * Checks the signature, that the embedded key matches the key id, that the key is trusted (when a
- * trusted id is given), and, when the event log is given, that it is the one the certificate names.
+ * Checks the signature, that the embedded key matches the key id, that the key is the trusted issuer
+ * (no trusted id means not valid), and, when the event log is given, that it is the one the certificate names.
  */
 export function verifyCertificate(cert: Certificate, opts: { trustedKeyId?: string; events?: ChainedEvent[] } = {}): VerifyResult {
   const problems: string[] = [];
@@ -84,7 +92,8 @@ export function verifyCertificate(cert: Certificate, opts: { trustedKeyId?: stri
     try { ok = verify(null, Buffer.from(canonicalJson(cert.payload)), key, Buffer.from(cert.signature, 'base64')); } catch { /* malformed */ }
     if (!ok) problems.push('signature does not match the certificate contents');
   }
-  if (opts.trustedKeyId && cert.payload?.keyId !== opts.trustedKeyId) problems.push(`signed by key ${cert.payload?.keyId}, not the trusted issuer ${opts.trustedKeyId}`);
+  if (!opts.trustedKeyId) problems.push('no trusted issuer key is configured here, so who signed it was not checked');
+  else if (cert.payload?.keyId !== opts.trustedKeyId) problems.push(`signed by key ${cert.payload?.keyId}, not the trusted issuer ${opts.trustedKeyId}`);
   if (opts.events) {
     if (!verifyChain(opts.events)) problems.push('event log chain is broken');
     if (headHash(opts.events) !== cert.payload?.evidence?.headHash) problems.push('event log head hash differs from the certificate');

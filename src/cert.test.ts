@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { issueCertificate, loadOrCreateKey, trustedKeyId, verifyCertificate, KEY_FILE, type Certificate } from './cert.ts';
+import { issueCertificate, loadOrCreateKey, trustedIssuer, trustedKeyId, verifyCertificate, KEY_FILE, type Certificate } from './cert.ts';
 import { chain, headHash } from './events.ts';
 
 const keyDir = () => mkdtempSync(join(tmpdir(), 'customs-keys-'));
@@ -70,4 +70,19 @@ test('the key is created once and reused', () => {
   const dir = keyDir();
   assert.equal(trustedKeyId(dir), undefined);
   assert.equal(loadOrCreateKey(dir).keyId, loadOrCreateKey(dir).keyId);
+});
+
+test('without a trusted issuer a certificate is never valid, however good its signature', () => {
+  const { cert } = issue();
+  const r = verifyCertificate(cert);
+  assert.equal(r.valid, false);
+  assert.deepEqual(r.problems, ['no trusted issuer key is configured here, so who signed it was not checked']);
+});
+
+test('a verify-only deployment trusts the public key id from the environment', () => {
+  const empty = keyDir();
+  assert.equal(trustedIssuer(empty, {}), undefined);
+  assert.equal(trustedIssuer(empty, { CUSTOMS_TRUSTED_KEY_ID: ' abc123 ' }), 'abc123');
+  const { dir } = issue();
+  assert.equal(trustedIssuer(dir, { CUSTOMS_TRUSTED_KEY_ID: 'other' }), trustedKeyId(dir)); // a local key wins
 });

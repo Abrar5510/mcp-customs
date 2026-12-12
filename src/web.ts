@@ -7,7 +7,7 @@ import { streamSSE } from 'hono/streaming';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { trustedKeyId, verifyCertificate, type Certificate } from './cert.ts';
+import { trustedIssuer, verifyCertificate, type Certificate } from './cert.ts';
 import type { ChainedEvent } from './events.ts';
 import { ROOT } from './execute.ts';
 import { KEYS_DIR } from './inspect.ts';
@@ -173,7 +173,7 @@ export function createApp(opts: AppOptions = {}) {
     if (typeof body.events === 'string' && body.events.trim()) {
       try { events = parseEvents(body.events); } catch { return c.json({ error: 'events must be the events.jsonl text' }, 400); }
     }
-    return c.json({ ...verifyCertificate(cert, { trustedKeyId: trustedKeyId(KEYS_DIR), events }), payload: cert.payload });
+    return c.json({ ...verifyCertificate(cert, { trustedKeyId: trustedIssuer(KEYS_DIR), events }), payload: cert.payload });
   });
 
   app.notFound((c) => c.json({ error: 'not found' }, 404));

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ROOT } from './execute.ts';
-import { trustedKeyId, verifyCertificate, type Certificate } from './cert.ts';
+import { trustedIssuer, verifyCertificate, type Certificate } from './cert.ts';
 import type { ChainedEvent } from './events.ts';
 import { inspect, KEYS_DIR, type Report } from './inspect.ts';
 import { bundle, resolveTarget } from './targets.ts';
@@ -70,7 +70,7 @@ function verifyCommand(certPath: string, eventsPath?: string): number {
   const events = eventsPath
     ? readFileSync(eventsPath, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as ChainedEvent)
     : undefined;
-  const trusted = trustedKeyId(KEYS_DIR);
+  const trusted = trustedIssuer(KEYS_DIR);
   const r = verifyCertificate(cert, { trustedKeyId: trusted, events });
   const p = cert.payload;
   console.log(`${r.valid ? 'VALID' : 'INVALID'}  ${p?.subject?.label} → ${p?.verdict}  (key ${p?.keyId}${trusted ? '' : ', no local issuer key to trust'}${events ? ', event log checked' : ''})`);
