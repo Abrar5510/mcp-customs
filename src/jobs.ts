@@ -22,6 +22,20 @@ export const JOB_LIMITS = {
 export const isFinished = (j: Job) => j.state === 'done' || j.state === 'failed';
 export const publicJob = ({ listeners: _l, ...rest }: Job): PublicJob => rest;
 
+/** Rejects when `p` takes longer than `ms`. The work itself keeps running; sandboxes end at their own TTL. */
+export async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`inspection took longer than ${ms / 60_000} minutes`)), ms);
+    timer.unref(); // the inspection itself keeps the process alive; the timer alone must not
+  });
+  try {
+    return await Promise.race([p, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createJobQueue(inspectSpec: InspectSpec, limits = JOB_LIMITS) {
   const jobs = new Map<string, Job>();
   const queue: Job[] = [];
@@ -37,19 +51,13 @@ export function createJobQueue(inspectSpec: InspectSpec, limits = JOB_LIMITS) {
     job.state = 'running';
     const push = (step: TimelineStep) => { job.steps.push(step); notify(job); };
     push({ t: Date.now(), step: 'started', detail: job.target });
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`inspection took longer than ${limits.timeoutMs / 60_000} minutes`)), limits.timeoutMs);
-      timer.unref(); // the inspection itself keeps the process alive; the timer alone must not
-    });
     try {
-      const report = await Promise.race([inspectSpec(job.target, push), timeout]);
+      const report = await withTimeout(inspectSpec(job.target, push), limits.timeoutMs);
       Object.assign(job, { state: 'done', reportId: report.id, verdict: report.verdict });
     } catch (e) {
       console.error(`inspection ${job.id} (${job.target}) failed:`, e);
       Object.assign(job, { state: 'failed', error: e instanceof Error ? e.message.slice(0, 500) : 'inspection failed' });
     } finally {
-      clearTimeout(timer);
       notify(job);
       forgetLater(job);
     }

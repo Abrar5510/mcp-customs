@@ -96,8 +96,9 @@ export async function resolveNeed(need: string, opts: ClientOptions = {}): Promi
   return { candidates: [...fromWk, ...fromNpm], sources: { wellknown: status(wk), npm: status(npm) } };
 }
 
-const npmName = (spec: string) => spec.replace(/(?!^)@[^@/]*$/, '');
-const errorText = (e: unknown) => (e instanceof Error ? (e.name === 'TimeoutError' ? 'timed out' : e.message) : String(e));
+/** "@x/a@1.0.0" → "@x/a". */
+export const npmName = (spec: string) => spec.replace(/(?!^)@[^@/]*$/, '');
+export const errorText = (e: unknown) => (e instanceof Error ? (e.name === 'TimeoutError' ? 'timed out' : e.message) : String(e));
 
 function getJson(opts: ClientOptions, headers: Record<string, string>) {
   const f = opts.fetch ?? fetch;

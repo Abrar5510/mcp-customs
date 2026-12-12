@@ -8,9 +8,10 @@ const raw = [
   { t: 2, kind: 'env.read', key: 'AWS_SECRET_ACCESS_KEY' },
 ];
 
-test('chain sorts by time and verifies when intact', () => {
+test('chain keeps arrival order, whatever the timestamps say, and verifies when intact', () => {
   const ev = chain(raw);
-  assert.deepEqual(ev.map((e) => e.kind), ['probe.ready', 'env.read', 'fetch']);
+  assert.deepEqual(ev.map((e) => e.kind), ['fetch', 'probe.ready', 'env.read']);
+  assert.deepEqual(ev.map((e) => e.t), [3, 1, 2]);
   assert.equal(ev[0].prev, GENESIS);
   assert.equal(ev[1].prev, ev[0].hash);
   assert.equal(headHash(ev), ev[2].hash);

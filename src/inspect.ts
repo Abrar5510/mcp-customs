@@ -11,6 +11,8 @@ import { createSandbox } from './providers/index.ts';
 import type { Call, PackageMeta, RunResult, ToolInfo } from './runner/runner.ts';
 
 export const DATA_DIR = join(ROOT, 'data', 'inspections');
+/** Sweep runs: their inspections stay here, apart from the browsable ones; only aggregates are published. */
+export const SWEEPS_DIR = join(ROOT, 'data', 'sweeps');
 export const KEYS_DIR = process.env.CUSTOMS_KEYS_DIR || join(ROOT, 'keys');
 const SANDBOX_TTL_SECONDS = 300; // Sandcovery's trial tier caps TTL at ~300 s
 
@@ -54,13 +56,15 @@ export type InspectOptions = {
   discovery?: Discovery;
   calls?: Call[];
   onStep?: (step: TimelineStep) => void;
+  /** Where the report folder goes (default DATA_DIR). */
+  dataDir?: string;
 };
 
 /** Reason → Connect → Act → Prove for one MCP server. */
 export async function inspect(target: InspectTarget, opts: InspectOptions = {}): Promise<Report> {
   const started = Date.now();
   const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`;
-  const dir = join(DATA_DIR, id);
+  const dir = join(opts.dataDir ?? DATA_DIR, id);
   mkdirSync(dir, { recursive: true });
 
   const timeline: TimelineStep[] = [];

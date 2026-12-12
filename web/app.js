@@ -55,6 +55,7 @@ async function home() {
     h('div', { class: 'card' }, findForm, h('div', { class: 'gap' }), startForm,
       h('div', { class: 'chips' }, h('span', { class: 'muted small' }, 'Try:'), DEMOS.map(([t, label]) => h('button', { class: 'chip', type: 'button', disabled: config.readOnly, onclick: () => start(t) }, label)))),
     out,
+    await sweepCard(),
     h('h2', {}, 'Recent inspections'),
     await recentTable(),
   );
@@ -76,6 +77,23 @@ async function find(need, out) {
         }))) : h('p', { class: 'muted' }, 'No candidates found.'),
     );
   } catch (e) { out.replaceChildren(h('p', { class: 'err' }, e.message)); }
+}
+
+// Aggregates only: which published servers got which verdict is not shown anywhere.
+async function sweepCard() {
+  const s = await api('/api/sweep').catch(() => null);
+  if (!s) return null;
+  const counts = (m) => Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => h('li', {}, h('span', { class: 'mono' }, k), ` ${n}`));
+  const cost = s.medianCostMicroUsd == null ? 'n/a (local Docker)' : `$${(s.medianCostMicroUsd / 1e6).toFixed(5)} median`;
+  return h('section', {},
+    h('h2', {}, `Sweep: ${s.total} published MCP servers`),
+    h('div', { class: 'card' },
+      h('p', { class: 'chips' }, ['PASS', 'REVIEW', 'BLOCK', 'INCONCLUSIVE'].map((v) => h('span', {}, badge(v), ` ${s.verdicts[v]}`))),
+      h('p', { class: 'small muted' }, `From ${s.source}, ${when(s.updatedAt)} · median ${fmtMs(s.medianDurationMs)} per inspection · cost ${cost} · sandboxes: ${Object.entries(s.providers).map(([p, n]) => `${p} ${n}`).join(', ') || '–'}`),
+      h('div', { class: 'row cols' },
+        h('div', { class: 'grow' }, h('h3', {}, 'Rules that fired'), h('ul', { class: 'small' }, counts(s.rules))),
+        h('div', { class: 'grow' }, h('h3', {}, 'Why inconclusive'), h('ul', { class: 'small' }, counts(s.inconclusiveReasons)))),
+      h('p', { class: 'small muted' }, 'Counts only: results for individual third-party servers are not published.')));
 }
 
 async function recentTable() {

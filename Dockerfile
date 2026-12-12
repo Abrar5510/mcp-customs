@@ -14,6 +14,7 @@ COPY fixtures ./fixtures
 COPY scripts ./scripts
 COPY web ./web
 COPY demo/inspections ./data/inspections
+COPY demo/sweeps ./data/sweeps
 RUN node scripts/bundle.mjs && chown -R node:node /app
 USER node
 EXPOSE 8787

@@ -33,12 +33,14 @@ function hashOf(e: Omit<ChainedEvent, 'hash'>): string {
   return sha256(e.prev + canonicalJson({ seq: e.seq, t: e.t, kind: e.kind, data: e.data }));
 }
 
-/** Sort raw events by time (stable) and link them into a hash chain. */
+/**
+ * Links events in the order the runner received them. Not by timestamp: the sandbox clock can step backwards
+ * (seen on Docker under load), and probe timestamps come from the process under inspection.
+ */
 export function chain(raw: RawEvent[]): ChainedEvent[] {
-  const sorted = raw.map((e, i) => ({ e, i })).sort((a, b) => a.e.t - b.e.t || a.i - b.i);
   const out: ChainedEvent[] = [];
   let prev = GENESIS;
-  for (const [seq, { e }] of sorted.entries()) {
+  for (const [seq, e] of raw.entries()) {
     const { t, kind, ...data } = e;
     const link = { seq, t, kind, data, prev };
     const hash = hashOf(link);

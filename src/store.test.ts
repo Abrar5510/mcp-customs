@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { allowlist, listReports, mcpJson, reportDir, serverKey, type Approval } from './store.ts';
+import { allowlist, latestSweepStats, listReports, mcpJson, reportDir, serverKey, type Approval } from './store.ts';
 
 /** Writes a minimal stored report into `root` and returns its id. */
 function put(root: string, id: string, pkg: { name: string; version: string }, verdict: string, createdAt: string, approval?: Approval): string {
@@ -51,4 +51,15 @@ test('a corrupt report is skipped, and ids never become paths', () => {
   writeFileSync(join(root, 'broken', 'report.json'), '{not json');
   assert.deepEqual(listReports(root).map((r) => r.report.id), ['fine']);
   for (const id of ['..', '../fine', 'a.b', '']) assert.equal(reportDir(id, root), null, id);
+});
+
+test('the newest sweep with stats wins; no sweeps means null', () => {
+  const root = mkdtempSync(join(tmpdir(), 'sweeps-'));
+  assert.equal(latestSweepStats(join(root, 'none')), null);
+  for (const [id, total] of [['2026-12-12T01-00-00-000Z', 1], ['2026-12-12T02-00-00-000Z', 2]] as const) {
+    mkdirSync(join(root, id));
+    writeFileSync(join(root, id, 'stats.json'), JSON.stringify({ total }));
+  }
+  mkdirSync(join(root, '2026-12-12T03-00-00-000Z')); // a sweep that has not finished an item yet
+  assert.equal(latestSweepStats(root)?.total, 2);
 });

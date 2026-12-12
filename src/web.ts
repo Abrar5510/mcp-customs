@@ -12,7 +12,7 @@ import type { ChainedEvent } from './events.ts';
 import { ROOT } from './execute.ts';
 import { KEYS_DIR } from './inspect.ts';
 import { createJobQueue, isFinished, JOB_LIMITS, publicJob, type JobQueue } from './jobs.ts';
-import { allowlist, listReports, mcpJson, parseEvents, readEvents, readStored, reportDir, writeApproval, type Approval } from './store.ts';
+import { allowlist, latestSweepStats, listReports, mcpJson, parseEvents, readEvents, readStored, reportDir, writeApproval, type Approval } from './store.ts';
 import { bundle, inspectSpec, type InspectSpec } from './targets.ts';
 import { resolveNeed } from './wellknown.ts';
 
@@ -114,6 +114,11 @@ export function createApp(opts: AppOptions = {}) {
         onChange();
       });
     });
+  });
+
+  app.get('/api/sweep', (c) => {
+    const stats = latestSweepStats();
+    return stats ? c.json(stats) : c.json({ error: 'no sweep yet' }, 404);
   });
 
   app.get('/api/reports', (c) => c.json(listReports().map(({ report, approval }) => ({

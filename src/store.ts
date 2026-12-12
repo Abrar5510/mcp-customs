@@ -2,7 +2,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ChainedEvent } from './events.ts';
-import { DATA_DIR, type Report } from './inspect.ts';
+import { DATA_DIR, SWEEPS_DIR, type Report } from './inspect.ts';
+import type { SweepStats } from './sweep.ts';
 import { NPM_SPEC } from './targets.ts';
 
 export type Approval = { approvedAt: string; note: string; verdict: string };
@@ -78,4 +79,11 @@ export function allowlist(reports = listReports()): AllowlistEntry[] {
 export function mcpJson(entries: AllowlistEntry[]): string {
   const servers = Object.fromEntries(entries.map((e) => [e.name, { command: 'npx', args: ['-y', e.spec] }]));
   return JSON.stringify({ mcpServers: servers }, null, 2);
+}
+
+/** The newest sweep's aggregate numbers (never its per-server list), or null before the first sweep. */
+export function latestSweepStats(root = SWEEPS_DIR): SweepStats | null {
+  if (!existsSync(root)) return null;
+  const newest = readdirSync(root).filter((d) => ID.test(d) && existsSync(join(root, d, 'stats.json'))).sort().at(-1);
+  return newest ? readJson<SweepStats>(join(root, newest, 'stats.json')) : null;
 }
