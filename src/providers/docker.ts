@@ -19,6 +19,8 @@ export async function createDockerSandbox({ ttlSeconds }: CreateOptions): Promis
     '--user', 'node',
     '--memory', '1g', '--cpus', '1', '--pids-limit', '512',
     '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+    '--add-host', 'host.docker.internal:127.0.0.1',
+    // ponytail: no --read-only/--tmpfs (docker cp can't write into tmpfs); disk is bounded only by the TTL.
     IMAGE, 'sleep', String(ttlSeconds),
   ]);
   const id = stdout.trim();
@@ -41,6 +43,10 @@ export async function createDockerSandbox({ ttlSeconds }: CreateOptions): Promis
     async download(remoteFile, localFile) {
       mkdirSync(dirname(localFile), { recursive: true });
       await run('docker', ['cp', `${id}:${remoteFile}`, localFile]);
+    },
+    async isolate() {
+      // The local host's LAN, Docker API and cloud metadata stay out of reach of the code under inspection.
+      await run('docker', ['network', 'disconnect', 'bridge', id]);
     },
     async destroy() {
       await run('docker', ['rm', '-f', id]).catch(() => {});

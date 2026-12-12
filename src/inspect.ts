@@ -5,11 +5,11 @@ import { headHash } from './events.ts';
 import { ROOT, runInSandbox, type InspectTarget, type Integrity } from './execute.ts';
 import { declaredFromPackage, mentionedInTools, observedHosts, type ObservedHost } from './hosts.ts';
 import { evaluate, loadPolicy, type Finding, type Verdict } from './policy.ts';
-import { createDockerSandbox } from './providers/docker.ts';
+import { createSandbox } from './providers/index.ts';
 import type { Call, PackageMeta, RunResult, ToolInfo } from './runner/runner.ts';
 
 export const DATA_DIR = join(ROOT, 'data', 'inspections');
-const SANDBOX_TTL_SECONDS = 600;
+const SANDBOX_TTL_SECONDS = 300; // Sandcovery's trial tier caps TTL at ~300 s
 
 export type TimelineStep = { t: number; step: string; ms?: number; detail?: string };
 
@@ -19,6 +19,8 @@ export type Report = {
   target: InspectTarget;
   label: string;
   provider: string;
+  /** Estimated sandbox cost, when the provider reports one. */
+  costMicroUsd?: number;
   verdict: Verdict;
   findings: Finding[];
   package?: PackageMeta;
@@ -64,11 +66,18 @@ export async function inspect(target: InspectTarget, opts: InspectOptions = {}):
   };
 
   const policy = loadPolicy();
-  const sb = await timed('sandbox.create', () => createDockerSandbox({ ttlSeconds: SANDBOX_TTL_SECONDS }), (s) => `${s.provider} ${s.id.slice(0, 12)}`);
+  const sb = await createSandbox({
+    ttlSeconds: SANDBOX_TTL_SECONDS,
+    onEvent: (e) => e.kind === 'fallback'
+      ? step('sandbox.fallback', { detail: `${e.from} → ${e.to}: ${e.reason}` })
+      : step('sandbox.create', { ms: e.ms, detail: [e.provider, e.detail].filter(Boolean).join(' · ') }),
+  });
   let run: Awaited<ReturnType<typeof runInSandbox>>;
+  let costMicroUsd: number | undefined;
   try {
     run = await timed('runner', () => runInSandbox(sb, target, { calls: opts.calls, localOut: join(dir, 'evidence') }),
       (r) => `${r.result.tools.length} tools, ${r.result.calls.length} calls, ${r.events.length} events`);
+    costMicroUsd = await sb.costMicroUsd?.();
   } finally {
     await timed('sandbox.destroy', () => sb.destroy());
   }
@@ -84,6 +93,7 @@ export async function inspect(target: InspectTarget, opts: InspectOptions = {}):
     target,
     label: opts.label ?? (target.kind === 'npm' ? target.spec : target.path),
     provider: sb.provider,
+    costMicroUsd,
     verdict,
     findings,
     package: result.package,

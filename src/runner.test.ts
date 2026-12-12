@@ -85,3 +85,15 @@ test('integrity check catches evidence that does not match the runner summary', 
   assert.ok(truncated.problems.some((p) => /result\.json differs/.test(p)));
   assert.ok(truncated.problems.some((p) => /last event is not runner\.end/.test(p)));
 });
+
+test('an isolated Docker sandbox cannot reach the network', { skip: !dockerUp && 'docker not running' }, async () => {
+  const sb = await createDockerSandbox({ ttlSeconds: 60 });
+  try {
+    const probe = ['node', '-e', "fetch('http://1.1.1.1', { signal: AbortSignal.timeout(3000) }).then(() => console.log('reached'), () => console.log('blocked'))"];
+    assert.equal((await sb.exec(probe)).stdout.trim(), 'reached', 'sandbox should have network before isolate()');
+    await sb.isolate!();
+    assert.equal((await sb.exec(probe)).stdout.trim(), 'blocked');
+  } finally {
+    await sb.destroy();
+  }
+});

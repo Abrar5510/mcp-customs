@@ -10,6 +10,7 @@ export const ROOT = resolve(import.meta.dirname, '..');
 export const RUNNER_BUNDLE = join(ROOT, 'dist', 'runner.cjs');
 const REMOTE = '/tmp/customs';
 const RUN_TIMEOUT_MS = 5 * 60_000;
+const INSTALL_TIMEOUT_MS = 3 * 60_000;
 
 /** What to inspect, as seen from this machine. */
 export type InspectTarget = { kind: 'file'; path: string } | { kind: 'npm'; spec: string };
@@ -29,8 +30,10 @@ export async function runInSandbox(sb: Sandbox, target: InspectTarget, opts: { c
     await sb.upload(target.path, `${REMOTE}/target.mjs`);
     job = { target: { kind: 'path', entry: `${REMOTE}/target.mjs` }, workDir: `${REMOTE}/w`, calls: opts.calls };
   } else {
+    await installNpm(sb, target.spec);
     job = { target: { kind: 'npm', spec: target.spec }, workDir: `${REMOTE}/w`, calls: opts.calls };
   }
+  await sb.isolate?.();
   const jobDir = mkdtempSync(join(tmpdir(), 'customs-job-'));
   try {
     writeFileSync(join(jobDir, 'job.json'), JSON.stringify(job));
@@ -73,6 +76,16 @@ export function checkIntegrity(summary: RunSummary | null, resultText: string, r
   if (events[0]?.kind !== 'runner.start') problems.push('first event is not runner.start');
   if (events.at(-1)?.kind !== 'runner.end') problems.push('last event is not runner.end');
   return { ok: problems.length === 0, problems };
+}
+
+/** Installs the package with the network on and without running its install scripts. */
+async function installNpm(sb: Sandbox, spec: string): Promise<void> {
+  if (!spec || spec.startsWith('-')) throw new Error(`refusing npm spec "${spec}"`);
+  const pkg = `${REMOTE}/w/pkg`;
+  await must(sb.exec([
+    'npm', 'install', '--prefix', pkg, '--cache', `${pkg}/.npm-cache`, '--no-save', '--ignore-scripts',
+    '--no-audit', '--no-fund', '--loglevel=error', '--', spec,
+  ], { timeoutMs: INSTALL_TIMEOUT_MS }), `npm install ${spec}`);
 }
 
 function parseSummary(stdout: string): RunSummary | null {

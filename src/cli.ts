@@ -9,7 +9,8 @@ import { declaredFromPackage } from './hosts.ts';
 import { inspect, type Report } from './inspect.ts';
 
 const USAGE = `usage:
-  customs inspect fixture:<name> | npm:<package[@version]> [--expect PASS,REVIEW] [--json]`;
+  customs inspect fixture:<name> | npm:<package[@version]> [--expect PASS,REVIEW] [--json]
+  exit code without --expect: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -23,6 +24,8 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
 
+  const envFile = join(ROOT, '.env');
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
   bundle();
   const { target, declaredHosts } = resolveTarget(spec);
   const report = await inspect(target, {
@@ -37,8 +40,11 @@ async function main(argv: string[]): Promise<number> {
     console.error(`expected ${expected.join(' or ')}, got ${report.verdict}`);
     return 1;
   }
-  return 0;
+  // Without --expect, the exit code is the gate: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5.
+  return expected ? 0 : EXIT_CODES[report.verdict];
 }
+
+const EXIT_CODES: Record<Report['verdict'], number> = { PASS: 0, REVIEW: 3, INCONCLUSIVE: 4, BLOCK: 5 };
 
 function resolveTarget(spec: string): { target: InspectTarget; declaredHosts: string[] } {
   if (spec.startsWith('npm:')) return { target: { kind: 'npm', spec: spec.slice(4) }, declaredHosts: [] };

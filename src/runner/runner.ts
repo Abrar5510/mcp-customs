@@ -2,7 +2,6 @@
 // talks MCP to it over stdio, and writes a hash-chained event log plus a result summary.
 // Usage: node runner.cjs <job.json>
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -14,6 +13,7 @@ import { PROBE_FD, ProbedStdioTransport } from './transport.ts';
 
 declare const __PROBE_SOURCE__: string | undefined; // injected by scripts/bundle.mjs
 
+/** An npm target is installed into `<workDir>/pkg` before the runner starts (see execute.ts). */
 export type Target = { kind: 'path'; entry: string } | { kind: 'npm'; spec: string };
 export type Call = { tool: string; arguments: Record<string, unknown> };
 export type Job = {
@@ -91,7 +91,7 @@ export async function run(job: Job): Promise<{ result: RunResult; summary: RunSu
   let client: Client | undefined;
   let stderr = '';
   try {
-    const entry = job.target.kind === 'path' ? resolve(job.target.entry) : installNpm(job.target.spec, dirs.pkg, log, result);
+    const entry = job.target.kind === 'path' ? resolve(job.target.entry) : describeNpm(job.target.spec, dirs.pkg, log, result);
     transport = new ProbedStdioTransport({
       command: process.execPath,
       args: [entry],
@@ -182,15 +182,8 @@ async function listAllTools(client: Client): Promise<ToolInfo[]> {
   return tools;
 }
 
-/** Installs an npm package without running its install scripts, and returns its bin entry. */
-function installNpm(spec: string, dir: string, log: (k: string, d?: Record<string, unknown>) => void, result: RunResult): string {
-  if (!spec || spec.startsWith('-')) throw new Error(`refusing npm spec "${spec}"`);
-  log('target.install', { spec });
-  execFileSync('npm', ['install', '--prefix', dir, '--no-save', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error', '--', spec], {
-    stdio: ['ignore', 'ignore', 'pipe'],
-    timeout: 180_000,
-    env: { ...process.env, npm_config_cache: join(dir, '.npm-cache') },
-  });
+/** Records an installed npm package's metadata and returns its bin entry. */
+function describeNpm(spec: string, dir: string, log: (k: string, d?: Record<string, unknown>) => void, result: RunResult): string {
   const name = packageName(spec);
   const pkgDir = join(dir, 'node_modules', name);
   const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
@@ -223,14 +216,18 @@ function listPids(): Set<number> {
   try { return new Set(readdirSync('/proc').filter((d) => /^\d+$/.test(d)).map(Number)); } catch { return new Set(); }
 }
 
-/** Kills every process that appeared after `before` (except this one), so nothing the target started survives. */
+/** Kills every process of ours that appeared after `before`, so nothing the target started survives. */
 function killNewProcesses(before: Set<number>): number[] {
   const killed: number[] = [];
   for (const pid of listPids()) {
-    if (before.has(pid) || pid === process.pid) continue;
+    if (before.has(pid) || pid === process.pid || uidOf(pid) !== process.getuid?.()) continue;
     try { process.kill(pid, 'SIGKILL'); killed.push(pid); } catch { /* gone or not ours */ }
   }
   return killed;
+}
+
+function uidOf(pid: number): number | undefined {
+  try { return Number(/^Uid:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))?.[1]); } catch { return undefined; }
 }
 
 function toText(content: unknown): string {

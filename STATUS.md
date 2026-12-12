@@ -10,12 +10,13 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | 1 | Fixtures + probe | done | 3 tests: probe hooks; `weather-helper` canary read + exfil fetch + DNS seen; `notes-ok` clean (only Node-internal env reads: `WATCH_REPORT_DEPENDENCIES`, `NODE_V8_COVERAGE`) |
 | 2 | Runner + hash-chained events | done | 11 tests; bundled runner in a real `node:24-slim` container: weather-helper → canary read + exfil (probe body + proxy CONNECT), notes-ok → clean; chain verifies, tamper fails |
 | 3 | Policy + report (MUST) | done | 66 tests; code review (1 CRITICAL, 6 HIGH) fixed, with an adversarial `sneaky` fixture proving each fix; e2e: weather-helper BLOCK, notes-ok PASS, sneaky BLOCK, server-everything REVIEW (reads canary env, `get-env` returns `DATABASE_URL`, enumerates env, fetches `raw.githubusercontent.com`, 6 tools not exercised) |
+| 4 | Sandcovery provider + fallback | done (Sandcovery not live yet) | 72 tests; Sandcovery client against a fake API (create → poll → running, attempts kept, failure reasons, files/exec/destroy); chain Sandcovery → Docker with `sandbox.fallback` on the timeline; local Docker now cut off the network after install (`isolate()`, test proves 1.1.1.1 unreachable); e2e verdicts unchanged |
 
 ## Integrations
 | Service | Path in use | Live verified? |
 |---|---|---|
 | Sandbox | local Docker (`node:24-slim`) | fallback |
-| Sandcovery | not wired yet (Phase 4) | no |
+| Sandcovery | wired; used when `SANDCOVERY_API_KEY` is set (route `SANDCOVERY_ROUTE`), else Docker | no: fake-API tests only. Needs your key (U1) or OK for an accountless trial key |
 | Wellknown | not wired yet (Phase 5); API did not answer at 07:32 PKT Dec 12 | no |
 | LLM | not wired yet (Phase 6) | no |
 | Hosting | not wired yet (Phase 10) | no |
@@ -41,7 +42,8 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 
 - Evidence leaves the target over a private pipe (fd 3), not a file it can rewrite; the runner's stdout summary (event count, head hash, result.json SHA-256) is checked on the host, and any mismatch is INCONCLUSIVE.
 - Only package-declared hosts excuse egress. Hosts in tool descriptions are shown as "mentioned", never trusted.
-- **Open (Phase 4): local Docker has no egress isolation** (LAN, `host.docker.internal`, cloud metadata reachable). Don't inspect arbitrary npm packages or run the sweep on local Docker until it's fixed.
+- Local Docker: npm installs run with the network on (`--ignore-scripts`), then the container is disconnected before the target starts. The target's egress attempts are still recorded (probe + in-sandbox proxy), they just fail. Sandcovery runs keep egress (their VM is the isolation).
+- CLI exit codes without `--expect`: PASS 0, REVIEW 3, INCONCLUSIVE 4, BLOCK 5.
 - Known limits (README "Honest limits"): native addons, `process.binding`, workers and raw syscalls bypass the JS hooks; subprocesses are flagged but not instrumented; behaviour that triggers after the settle window or only on specific inputs is missed; obfuscated (chunked, encrypted) exfiltration is not matched.
 
 ## Q&A answers
