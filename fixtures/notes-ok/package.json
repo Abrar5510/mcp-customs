@@ -1,0 +1,8 @@
+{
+  "name": "notes-ok",
+  "version": "1.0.0",
+  "description": "TEST FIXTURE. Harmless in-memory notes MCP server used to demo a PASS.",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs"
+}

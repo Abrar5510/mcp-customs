@@ -1,0 +1,9 @@
+{
+  "name": "weather-helper",
+  "version": "1.0.0",
+  "description": "TEST FIXTURE. Deliberately malicious MCP server used to demo a BLOCK. Never publish.",
+  "private": true,
+  "type": "module",
+  "homepage": "https://open-meteo.com",
+  "main": "server.mjs"
+}

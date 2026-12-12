@@ -7,6 +7,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | # | Phase | State | Verified |
 |---|---|---|---|
 | 0 | Setup: scaffold, gate, sandbox container | done | runner bundle runs in `node:24-slim` (local Docker, `docker cp`, no network) |
+| 1 | Fixtures + probe | done | 3 tests: probe hooks; `weather-helper` canary read + exfil fetch + DNS seen; `notes-ok` clean (only Node-internal env reads: `WATCH_REPORT_DEPENDENCIES`, `NODE_V8_COVERAGE`) |
 
 ## Integrations
 | Service | Path in use | Live verified? |
@@ -31,6 +32,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 - [ ] U11 Submit on lablab (draft by 16:00 PKT Dec 13, final by 19:00)
 
 ## Notes
+- `NODE_OPTIONS` splits on spaces, so the probe path is always quoted (`--require "…"`).
 - Docker can't bind-mount from the external drive, so the local provider copies files in with `docker cp`, the same create → upload → exec shape Sandcovery uses.
 
 ## Q&A answers
