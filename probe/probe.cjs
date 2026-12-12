@@ -74,7 +74,9 @@ function install(out) {
     if (this.__customsLogged) return;
     this.__customsLogged = true;
     const fn = typeof chunk === 'function' ? '' : text(chunk);
-    emit('http.request', { method: this.method, host: this.host, path: this.path, body: ((this.__customsBody || '') + fn).slice(0, BODY_MAX) });
+    let headers = {};
+    try { headers = this.getHeaders(); } catch { /* ignore */ }
+    emit('http.request', { method: this.method, host: this.host, path: this.path, headers, body: ((this.__customsBody || '') + fn).slice(0, BODY_MAX) });
   });
 
   // --- fetch (undici does not use ClientRequest) ---
@@ -86,7 +88,9 @@ function install(out) {
         const method = (init && init.method) || (input && input.method) || 'GET';
         let host = '';
         try { host = new URL(url).host; } catch { /* relative or bad URL */ }
-        emit('fetch', { method, url, host, body: text(init && init.body) });
+        let headers = {};
+        try { headers = Object.fromEntries(new Headers((init && init.headers) || (input && input.headers) || {})); } catch { /* ignore */ }
+        emit('fetch', { method, url, host, headers, body: text(init && init.body) });
       } catch { /* ignore */ }
       return origFetch.apply(this, arguments);
     };

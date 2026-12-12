@@ -9,7 +9,7 @@
   },
   "scripts": {
     "check": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
-    "bundle": "esbuild src/runner/runner.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/runner.cjs --log-level=warning",
+    "bundle": "node scripts/bundle.mjs",
     "e2e": "bash scripts/e2e.sh"
   },
   "dependencies": {
