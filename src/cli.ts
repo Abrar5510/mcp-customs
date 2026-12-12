@@ -77,13 +77,20 @@ const EXIT_CODES: Record<Report['verdict'], number> = { PASS: 0, REVIEW: 3, INCO
 
 const NO_PAID_KEYS = { SANDCOVERY_API_KEY: '', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' };
 
+/** A candidates.json from an earlier sweep: { source, specs: string[] }. */
+function readSpecs(file: string): { source: string; specs: string[] } {
+  const raw = JSON.parse(readFileSync(file, 'utf8')) as { source?: unknown; specs?: unknown };
+  if (!Array.isArray(raw.specs) || !raw.specs.every((s) => typeof s === 'string' && s.length > 0)) {
+    throw new Error(`${file}: "specs" must be an array of non-empty strings`);
+  }
+  return { source: typeof raw.source === 'string' ? raw.source.slice(0, 80) : 'specs file', specs: raw.specs };
+}
+
 async function sweepCommand(v: { top?: string; concurrency?: string; specs?: string; live?: boolean }): Promise<number> {
   if (!v.live) Object.assign(process.env, NO_PAID_KEYS); // a sweep is many runs: never spend credit by accident
-  const top = positiveInt(v.top, 50);
+  const top = positiveInt(v.top, v.specs ? Number.MAX_SAFE_INTEGER : 50);
   const concurrency = positiveInt(v.concurrency, 3);
-  const picked = v.specs
-    ? (JSON.parse(readFileSync(v.specs, 'utf8')) as { source: string; specs: string[] })
-    : await sweepCandidates(top);
+  const picked = v.specs ? readSpecs(v.specs) : await sweepCandidates(top);
   const specs = picked.specs.slice(0, top);
   bundle('inherit');
 

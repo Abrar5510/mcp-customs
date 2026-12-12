@@ -65,7 +65,15 @@ test('customs_inspect reports a bad target as a tool error', async () => {
 
 test('customs_verify reads a certificate as object or JSON text, and catches tampering and foreign keys', async () => {
   const client = await connect();
-  const ok = await client.callTool({ name: 'customs_verify', arguments: { certificate: JSON.stringify(cert) } }) as ToolResult;
+  // Some issuer must be trusted even in a fresh clone with no keys/ yet (the local key wins when it exists).
+  const before = process.env.CUSTOMS_TRUSTED_KEY_ID;
+  process.env.CUSTOMS_TRUSTED_KEY_ID = 'feedfacefeedface';
+  let ok: ToolResult;
+  try {
+    ok = await client.callTool({ name: 'customs_verify', arguments: { certificate: JSON.stringify(cert) } }) as ToolResult;
+  } finally {
+    if (before === undefined) delete process.env.CUSTOMS_TRUSTED_KEY_ID; else process.env.CUSTOMS_TRUSTED_KEY_ID = before;
+  }
   // Signed by a throwaway key, so only the issuer check fails, not the signature.
   assert.doesNotMatch(textOf(ok), /signature does not match/);
   assert.match(textOf(ok), /not the trusted issuer/);

@@ -57,7 +57,8 @@ export async function sweepCandidates(n: number, src: Sources = defaultSources()
     return { source: 'wellknown', specs };
   } catch (e) {
     const found = await src.npmSearch('mcp server', { size: n });
-    return { source: `npm (Wellknown unavailable: ${errorText(e)})`, specs: found.slice(0, n).map((c) => `npm:${c.npm}`) };
+    console.error(`sweep: Wellknown unavailable (${errorText(e)}), using npm search`);
+    return { source: 'npm (Wellknown unavailable)', specs: found.slice(0, n).map((c) => `npm:${c.npm}`) };
   }
 }
 

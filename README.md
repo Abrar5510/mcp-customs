@@ -37,6 +37,7 @@ The fixtures are deliberately malicious test servers. They only exist in [`fixtu
 | …have instruction-like text in a tool description | 9 | 9% of 103 |
 | Index entries whose npm package no longer exists | 13 | 7% |
 | Crashed or exited at startup (most need their own config or credentials) | 82 | 41% |
+| npm install failed | 2 | 1% |
 
 Verdicts: **PASS 19 · REVIEW 33 · BLOCK 1 · INCONCLUSIVE 147**. Median inspection time 12.0 s. Cost: none measured (local Docker); one live Sandcovery run cost $0.00056.
 
@@ -66,6 +67,7 @@ node src/cli.ts resolve "postgres"                      # candidates from Wellkn
 node src/cli.ts serve                                   # web app on http://localhost:8787
 node src/cli.ts verify data/inspections/<id>/certificate.json --events data/inspections/<id>/evidence/events.jsonl
 node src/cli.ts sweep --top 20                          # aggregate stats over Wellknown's index
+node src/cli.ts sweep --specs fixtures/wellknown/sweep-candidates.json   # re-run the 200-server sweep
 ```
 
 Every key is optional (`cp .env.example .env`): `SANDCOVERY_API_KEY` runs sandboxes on Sandcovery, `WELLKNOWN_API_KEY` authenticates discovery, `ANTHROPIC_API_KEY` turns on the test-input planner. Without them it runs on local Docker, public Wellknown endpoints and inputs built from each tool's JSON schema. Tests, e2e and the sweep never spend credit unless asked (`CUSTOMS_E2E_LIVE=1`, `sweep --live`).

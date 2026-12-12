@@ -83,6 +83,6 @@ test('falls back to npm search when Wellknown is down', async () => {
     feed: async () => { throw new Error('timed out'); },
     npmSearch: async () => [{ source: 'npm', name: 'p', npm: 'p@1.0.0' }, { source: 'npm', name: 'q', npm: 'q@2.0.0' }, { source: 'npm', name: 'r', npm: 'r@1.0.0' }],
   });
-  assert.equal(r.source, 'npm (Wellknown unavailable: timed out)');
+  assert.equal(r.source, 'npm (Wellknown unavailable)');
   assert.deepEqual(r.specs, ['npm:p@1.0.0', 'npm:q@2.0.0']);
 });
