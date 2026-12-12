@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MCP Customs cover</title>
+<style>
+  :root { --ink: #16181d; --muted: #5d6470; --line: #e3e5ea; --paper: #fbfbf9; --accent: #1f4fd1; --block: #b3261e;
+    --pass: #137a3f; --pass-bg: #e7f5ec; --review: #9a5b00; --review-bg: #fdf3e2; --block-bg: #fbe9e7;
+    --sans: -apple-system, "Helvetica Neue", Inter, system-ui, sans-serif; --mono: "SF Mono", ui-monospace, Menlo, monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body { font-family: var(--sans); color: var(--ink); background: var(--paper); position: relative; }
+  .left { position: absolute; left: 130px; top: 0; bottom: 0; width: 860px; display: flex; flex-direction: column; justify-content: center; }
+  .kicker { font: 600 24px var(--mono); color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; }
+  h1 { font-size: 132px; line-height: 0.98; letter-spacing: -0.035em; font-weight: 850; margin-top: 30px; }
+  h1 span { color: var(--accent); }
+  p { font-size: 44px; line-height: 1.25; margin-top: 40px; font-weight: 600; }
+  p small { display: block; color: var(--muted); font-weight: 500; font-size: 30px; margin-top: 22px; line-height: 1.4; }
+  .badges { display: flex; gap: 16px; margin-top: 54px; }
+  .badge { font: 800 26px/1 var(--sans); letter-spacing: 0.06em; padding: 12px 24px; border-radius: 999px; }
+  .PASS { color: var(--pass); background: var(--pass-bg); } .REVIEW { color: var(--review); background: var(--review-bg); } .BLOCK { color: var(--block); background: var(--block-bg); }
+  .shot { position: absolute; left: 1060px; top: 150px; width: 1120px; border-radius: 22px; border: 2px solid var(--line); box-shadow: 0 40px 110px rgba(22,24,29,0.18); }
+  .stamp { position: absolute; left: 1010px; top: 640px; border: 10px solid var(--block); color: var(--block); background: rgba(251,251,249,0.92); border-radius: 22px; padding: 14px 42px; font: 900 96px/1 var(--sans); letter-spacing: 0.06em; transform: rotate(-6deg); }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="kicker">Pre-adoption inspection for MCP servers</div>
+    <h1>MCP<br><span>Customs</span></h1>
+    <p>Wellknown checks that a tool is alive. Customs checks that it's honest.
+      <small>Sandboxed runs with planted secrets · evidence-backed verdicts · signed certificates</small></p>
+    <div class="badges"><span class="badge PASS">PASS</span><span class="badge REVIEW">REVIEW</span><span class="badge BLOCK">BLOCK</span></div>
+  </div>
+  <img class="shot" src="img/block.png" alt="">
+  <div class="stamp">BLOCK</div>
+</body>
+</html>

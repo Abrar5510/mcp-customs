@@ -2,6 +2,7 @@
   "name": "mcp-customs",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Inspect MCP servers in a disposable sandbox before your agents trust them.",
   "type": "module",
   "engines": {
