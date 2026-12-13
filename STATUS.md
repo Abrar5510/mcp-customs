@@ -41,7 +41,7 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 - [x] U7 Public repo: https://github.com/Abrar5510/mcp-customs
 - [ ] U8 Wellknown claim (after push)
 - [~] U9 Claude checked the first 10 REVIEW verdicts against evidence (README, Checking our own results); a human pass is still worth doing
-- [x] U10 Video: `submission/mcp-customs-demo.mp4` (2:25, synthetic voice; re-record the voiceover if you prefer your own)
+- [x] U10 Video: `submission/mcp-customs-demo.mp4` (2:34, HyperFrames Kokoro voice `af_heart`; re-record the voiceover if you prefer your own)
 - [ ] U11 Submit on lablab (draft by 16:00 PKT Dec 13, final by 19:00)
 
 ## Notes
