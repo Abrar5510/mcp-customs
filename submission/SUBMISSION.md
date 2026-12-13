@@ -37,7 +37,7 @@ Tag only what the build uses:
 
 - Demo / app URL: https://mcp-customs.vercel.app. The app is read-only with example inspections preloaded and no signup.
 - GitHub: https://github.com/Abrar5510/mcp-customs
-- Video: _pending (U10)_; script in `submission/VIDEO_SCRIPT.md`
+- Video: `submission/mcp-customs-demo.mp4` (2:25, 1080p H.264, 11 MB). Upload it to the form, or to YouTube and paste the link. Script: `submission/VIDEO_SCRIPT.md`
 - Slides: `submission/slides.pdf`
 - Cover image (16:9): `submission/cover.png`
 

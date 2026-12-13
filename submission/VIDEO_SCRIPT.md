@@ -1,5 +1,7 @@
 # Demo video script (about 2:50, target ≤ 3:00; limit 5:00)
 
+**Produced:** `submission/mcp-customs-demo.mp4`, 2:25. Recorded from a local copy of the app (local Docker, no paid services), with a synthetic macOS voice (Samantha). The Claude Code scene became a real MCP SDK client call, because the Claude Code path hasn't been run. Re-record the voiceover over the same cut if you'd rather use your own voice.
+
 Record at 1920×1080, browser zoom 110%, the web app on `http://localhost:8787` (or the live URL), and a terminal with a large font.
 Before recording, run `npm run e2e` once, so the report list has fresh BLOCK, PASS and REVIEW examples.
 Never show `.env`, `keys/`, or a third-party server's individual sweep result.
