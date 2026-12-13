@@ -12,7 +12,8 @@
     "check": "tsc --noEmit && node --test \"src/**/*.test.ts\"",
     "bundle": "node scripts/bundle.mjs",
     "e2e": "bash scripts/e2e.sh",
-    "seed-demo": "node scripts/seed-demo.ts"
+    "seed-demo": "node scripts/seed-demo.ts",
+    "build:vercel": "node scripts/build-vercel.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

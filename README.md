@@ -11,7 +11,7 @@ MCP Customs inspects a server *before* your agents trust it:
 4. **Decide** with fixed rules in [`policy.yaml`](policy.yaml): **PASS / REVIEW / BLOCK** (or INCONCLUSIVE). An LLM may pick test inputs; it never sets a verdict.
 5. **Prove** it: every inspection gets a hash-chained event log and an ed25519-signed certificate anyone can verify. A human approves REVIEW cases with a note, and approved servers export to a `.mcp.json` allowlist pinned to the exact inspected version.
 
-Live demo: **_URL pending_** (read-only; example inspections preloaded, no signup).
+Live demo: **https://mcp-customs.vercel.app** (read-only; example inspections preloaded, no signup).
 
 ## What it caught
 

@@ -35,8 +35,8 @@ Tag only what the build uses:
 
 ## Links
 
-- Demo / app URL: _pending (U4)_. The app is read-only with example inspections preloaded and no signup.
-- GitHub: _pending (U7)_
+- Demo / app URL: https://mcp-customs.vercel.app. The app is read-only with example inspections preloaded and no signup.
+- GitHub: https://github.com/Abrar5510/mcp-customs
 - Video: _pending (U10)_; script in `submission/VIDEO_SCRIPT.md`
 - Slides: `submission/slides.pdf`
 - Cover image (16:9): `submission/cover.png`

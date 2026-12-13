@@ -28,16 +28,16 @@ Each phase is committed only after `npm run check` and its acceptance check pass
 | Sandcovery | used when `SANDCOVERY_API_KEY` is set (route `SANDCOVERY_ROUTE`), else Docker | **yes**, on an accountless trial key (Dec 12): weather-helper → BLOCK on `sandcovery/ec2` (1x2:cheapest), evidence intact, 74 s, $0.00056, sandbox destroyed. Fallback also seen live: `2x4` was refused (402 spend limit) and the run fell back to Docker. Trial key + claim link are in `.env` (claim before Dec 19 or the org is deleted); the trial's $0.012 cap only fits 1x2, so `.env` pins `sandcovery/1x2:cheapest`. Your own key (U1) lifts this |
 | Wellknown | search, agent records, feed (`npm:` endpoints = inspectable) | partly: records + feed live (< 1 s); search answered once in 23 s, then timed out twice; npm search covers it |
 | LLM | Claude `claude-haiku-5-5` planner when `ANTHROPIC_API_KEY` is set (`CUSTOMS_PLANNER=off` disables), else schema examples | no: fake-client tests only; needs U3 |
-| Hosting | not wired yet (Phase 10) | no |
+| Hosting | Vercel, read-only demo: https://mcp-customs.vercel.app (`npm run seed-demo`, then `CUSTOMS_TRUSTED_KEY_ID=… npm run build:vercel`, `vercel deploy dist/vercel --prod`). The Dockerfile still works for any Docker host; BoxLite not used | **yes** (Dec 13): home, sweep card, Wellknown search, report pages, VALID certificate check, writes → 403 |
 
 ## Your lane (drop keys in `.env`, copied from `.env.example`)
 - [ ] U1 Sandcovery credits redeemed + `SANDCOVERY_API_KEY`
 - [ ] U2 `WELLKNOWN_API_KEY` (and does wellknown.network load for you?)
 - [ ] U3 `ANTHROPIC_API_KEY`
-- [ ] U4 BoxLite Cloud account + `BOXLITE_API_KEY`
+- [x] U4 Live URL: https://mcp-customs.vercel.app (Vercel instead of BoxLite)
 - [ ] U5 Discord Q&A answers (paste below)
 - [ ] U6 Manual review time for 2–3 servers: ___ min each
-- [ ] U7 Empty public GitHub repo URL: ___
+- [x] U7 Public repo: https://github.com/Abrar5510/mcp-customs
 - [ ] U8 Wellknown claim (after push)
 - [ ] U9 Hand-check 10 REVIEW verdicts from the sweep
 - [ ] U10 Record the video
