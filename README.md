@@ -26,7 +26,7 @@ The fixtures are deliberately malicious test servers. They only exist in [`fixtu
 
 ## Sweep: 200 published MCP servers
 
-`customs sweep` inspected the first 200 npm-installable MCP servers in Wellknown's index (frozen list: [`fixtures/wellknown/sweep-candidates.json`](fixtures/wellknown/sweep-candidates.json)), 4 at a time on local Docker, Dec 12 2026.
+`customs sweep` inspected the first 200 npm-installable MCP servers in Wellknown's index (frozen list: [`fixtures/wellknown/sweep-candidates.json`](fixtures/wellknown/sweep-candidates.json)), 4 at a time on local Docker, Dec 12 2026; re-run Dec 13 with the fixed probe (below), with the same verdict for every server.
 
 | | Servers | Share |
 |---|---|---|
@@ -39,13 +39,13 @@ The fixtures are deliberately malicious test servers. They only exist in [`fixtu
 | Crashed or exited at startup (most need their own config or credentials) | 82 | 41% |
 | npm install failed | 2 | 1% |
 
-Verdicts: **PASS 19 · REVIEW 33 · BLOCK 1 · INCONCLUSIVE 147**. Median inspection time 12.0 s. Cost: none measured (local Docker); one live Sandcovery run cost $0.00056.
+Verdicts: **PASS 19 · REVIEW 33 · BLOCK 1 · INCONCLUSIVE 147**. Median inspection time 9.5 s. Cost: none measured (local Docker); one live Sandcovery run cost $0.00056.
 
 - INCONCLUSIVE is the honest answer when a server won't start, or when none of its tools could be called with test inputs. We don't count those servers as safe.
 - On Docker, the network is cut after `npm install`, so "tried to reach" means the attempt was recorded; it didn't complete.
 - The one BLOCK read planted credential files during its tool calls. We don't name it or any other server; see Honest limits on intent.
-- **Checking our own results.** We went through the first 10 REVIEW verdicts against their recorded evidence (Claude did this, not a human; a human check is still to come). No verdict was wrong and nothing malicious showed up. 4 were real behaviour a person should confirm: undeclared egress, mostly to the publisher's own API host that its npm metadata doesn't list, and one write outside the sandbox. 3 were coverage only (the tools couldn't be called with test inputs). 3 rested on a real subprocess, but their environment findings were false: when a server starts a child process, Node copies the environment, and our probe logged that copy as reads. That bug inflated the first draft of the table above, from 12 servers reading a planted secret to the real 2, and from 18 listing the environment to 9. The rows above are corrected from the recorded evidence. The probe is now fixed: re-inspecting the 28 servers that had an environment finding gave the same 2 and 9 automatically, and no verdict changed.
-- The web app's sweep card shows the raw rule counts across all 200 servers. They include servers that crashed during startup and the environment copies described above (the sweep ran before the probe fix), so they run higher than the corrected 103-server rows.
+- **Checking our own results.** We went through the first 10 REVIEW verdicts against their recorded evidence (Claude did this, not a human; a human check is still to come). No verdict was wrong and nothing malicious showed up. 4 were real behaviour a person should confirm: undeclared egress, mostly to the publisher's own API host that its npm metadata doesn't list, and one write outside the sandbox. 3 were coverage only (the tools couldn't be called with test inputs). 3 rested on a real subprocess, but their environment findings were false: when a server starts a child process, Node copies the environment, and our probe logged that copy as reads. That bug inflated the first draft of the table above, from 12 servers reading a planted secret to the real 2, and from 18 listing the environment to 9. The rows above are corrected from the recorded evidence. The probe is now fixed, and re-running the whole sweep with it gave the same 2 and 9 automatically, with no verdict changed.
+- The web app's sweep card shows the raw rule counts across all 200 servers, including ones that ran some code before crashing at startup, so some counts run higher than the 103-server rows.
 
 Only aggregates are published. Results for individual third-party servers are not.
 

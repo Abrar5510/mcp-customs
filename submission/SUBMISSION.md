@@ -45,6 +45,6 @@ Tag only what the build uses:
 
 - **CI re-inspection:** inspect every new version of an approved server and diff its tools, descriptions and behaviour against the certified one (rug-pull detection). Sandcovery CI is a natural runner.
 - **Buyer:** platform and security teams that already keep allowlists. The output is a file they can use today (`.mcp.json`), plus a certificate auditors can verify.
-- **Scale:** inspections are stateless and sandboxed, so a sweep scales with sandbox concurrency. Median time per inspection is 12 s on a laptop.
+- **Scale:** inspections are stateless and sandboxed, so a sweep scales with sandbox concurrency. Median time per inspection is 9.5 s on a laptop.
 - **For Wellknown:** Wellknown marks npm servers `status: unknown` because it has no endpoint to check. Customs produces exactly that missing observed layer and could feed it back into the index.
 - **Deeper tracing:** eBPF or microVM tracing under the JavaScript probe, and Python (`uvx`) servers.

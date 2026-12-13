@@ -2,7 +2,7 @@
 // Run `npm run seed-demo` first; then `vercel deploy dist/vercel --prod`.
 // Only seeded demo/ copies ship: example inspections and sweep aggregates, never data/ or keys/.
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const ROOT = dirname(import.meta.dirname);
@@ -11,7 +11,8 @@ const keyId = process.env.CUSTOMS_TRUSTED_KEY_ID;
 if (!keyId) throw new Error('set CUSTOMS_TRUSTED_KEY_ID (printed by npm run seed-demo)');
 if (!existsSync(join(ROOT, 'demo', 'inspections'))) throw new Error('run npm run seed-demo first');
 
-rmSync(OUT, { recursive: true, force: true });
+// Clear old output but keep the .vercel project link, or the next deploy creates a new project.
+for (const f of existsSync(OUT) ? readdirSync(OUT) : []) if (f !== '.vercel') rmSync(join(OUT, f), { recursive: true, force: true });
 await build({
   stdin: {
     contents: [
