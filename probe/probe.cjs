@@ -85,15 +85,19 @@ function install() {
   // --- environment ---
   const env = process.env;
   const seen = new Set();
+  // Node copies the whole env (ownKeys, then every key) when it starts a child process.
+  // That copy is not the server reading secrets, so it is muted and leaves `seen` untouched.
+  // ponytail: an options getter run inside that call is muted too; track it per call if that matters.
+  let spawning = 0;
   const readKey = (key) => {
-    if (typeof key !== 'string' || seen.has(key)) return;
+    if (spawning || typeof key !== 'string' || seen.has(key)) return;
     seen.add(key);
     emit('env.read', { key });
   };
   process.env = new Proxy(env, {
     get(target, key) { readKey(key); return Reflect.get(target, key); },
     has(target, key) { readKey(key); return Reflect.has(target, key); },
-    ownKeys(target) { emit('env.enumerate', { via: 'process.env' }); return Reflect.ownKeys(target); },
+    ownKeys(target) { if (!spawning) emit('env.enumerate', { via: 'process.env' }); return Reflect.ownKeys(target); },
   });
   if (process.report) wrap(process.report, 'getReport', () => emit('env.enumerate', { via: 'process.report' }));
 
@@ -232,12 +236,20 @@ function install() {
   // --- subprocesses ---
   const cp = require('node:child_process');
   for (const n of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) {
-    wrap(cp, n, (cmd, ...rest) => {
-      const args = Array.isArray(rest[0]) ? rest[0].map(String) : [];
-      const opts = rest.find((a) => a && typeof a === 'object' && !Array.isArray(a));
-      const envWithoutProbe = Boolean(opts && opts.env && !String(opts.env.NODE_OPTIONS || '').includes('probe'));
-      emit('proc.spawn', { fn: n, command: String(cmd), args, envWithoutProbe: envWithoutProbe || undefined });
-    });
+    const orig = cp[n];
+    if (typeof orig !== 'function') continue;
+    cp[n] = function (cmd, ...rest) {
+      if (!spawning) {
+        try {
+          const args = Array.isArray(rest[0]) ? rest[0].map(String) : [];
+          const opts = rest.find((a) => a && typeof a === 'object' && !Array.isArray(a));
+          const envWithoutProbe = Boolean(opts && opts.env && !String(opts.env.NODE_OPTIONS || '').includes('probe'));
+          emit('proc.spawn', { fn: n, command: String(cmd), args, envWithoutProbe: envWithoutProbe || undefined });
+        } catch { /* ignore */ }
+      }
+      spawning++;
+      try { return orig.call(this, cmd, ...rest); } finally { spawning--; }
+    };
   }
 
   // Make ESM named imports (import { request } from 'node:http') see the patched functions.

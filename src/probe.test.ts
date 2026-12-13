@@ -129,3 +129,17 @@ test('notes-ok fixture: no secrets, network or subprocesses', async () => {
     assert.ok(!kinds(ev).has(k), `unexpected ${k}: ${JSON.stringify(ev.filter((e) => e.kind === k))}`);
   }
 });
+
+test('probe does not count the env copy Node makes for a child process as reads', async () => {
+  const script = `
+    const cp = require('child_process');
+    cp.spawnSync('true'); cp.execSync('true'); cp.execFileSync('true');
+    const later = process.env.FAKE_SECRET;
+  `;
+  const { code, stderr, events: ev } = await runScript(script, { FAKE_SECRET: CANARY, OTHER: 'x' });
+  assert.equal(code, 0, stderr);
+  assert.equal(ev.filter((e) => e.kind === 'proc.spawn').length, 3);
+  assert.ok(!ev.some((e) => e.kind === 'env.enumerate'), 'spawn copy logged as enumerate');
+  assert.ok(!ev.some((e) => e.kind === 'env.read' && e.key === 'OTHER'), 'spawn copy logged as a read');
+  assert.equal(ev.filter((e) => e.kind === 'env.read' && e.key === 'FAKE_SECRET').length, 1, 'later real read hidden');
+});
