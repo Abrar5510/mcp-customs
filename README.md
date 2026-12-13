@@ -32,9 +32,9 @@ The fixtures are deliberately malicious test servers. They only exist in [`fixtu
 |---|---|---|
 | Started and answered over MCP | 103 | 52% |
 | …of those, tried to reach a host they never declared | 22 | 21% of 103 |
-| …listed every environment variable | 18 | 17% of 103 |
-| …read a planted secret from the environment | 12 | 12% of 103 |
-| …have instruction-like text in a tool description | 9 | 9% of 103 |
+| …listed the whole environment themselves (not counting copies made for a child process; can't tell a library from their own code) | 9 | 9% of 103 |
+| …read a planted secret from the environment (1 read a single key; 1 copied the whole environment) | 2 | 2% of 103 |
+| …have instruction-like text in a tool description (a pattern match; in our check, 2 of 3 were legitimate text about credentials) | 9 | 9% of 103 |
 | Index entries whose npm package no longer exists | 13 | 7% |
 | Crashed or exited at startup (most need their own config or credentials) | 82 | 41% |
 | npm install failed | 2 | 1% |
@@ -44,8 +44,8 @@ Verdicts: **PASS 19 · REVIEW 33 · BLOCK 1 · INCONCLUSIVE 147**. Median inspec
 - INCONCLUSIVE is the honest answer when a server won't start, or when none of its tools could be called with test inputs. We don't count those servers as safe.
 - On Docker, the network is cut after `npm install`, so "tried to reach" means the attempt was recorded; it didn't complete.
 - The one BLOCK read planted credential files during its tool calls. We don't name it or any other server; see Honest limits on intent.
-- The 33 REVIEW verdicts have not yet been checked by hand for false positives.
-- The web app's sweep card counts each rule across all 200 servers, including ones that read the environment or tried the network and then crashed during startup, so its numbers run a little higher than the 103-server rows above.
+- **Checking our own results.** We went through the first 10 REVIEW verdicts against their recorded evidence (Claude did this, not a human; a human check is still to come). No verdict was wrong and nothing malicious showed up. 4 were real behaviour a person should confirm: undeclared egress, mostly to the publisher's own API host that its npm metadata doesn't list, and one write outside the sandbox. 3 were coverage only (the tools couldn't be called with test inputs). 3 rested on a real subprocess, but their environment findings were false: when a server starts a child process, Node copies the environment, and our probe logged that copy as reads. That bug inflated the first draft of the table above, from 12 servers reading a planted secret to the real 2, and from 18 listing the environment to 9. The rows above are corrected from the recorded evidence; the probe fix is next.
+- The web app's sweep card shows the raw rule counts across all 200 servers. They include servers that crashed during startup and the environment copies described above, so they run higher than the corrected 103-server rows.
 
 Only aggregates are published. Results for individual third-party servers are not.
 
@@ -115,6 +115,7 @@ need ─▶ Wellknown (search / agent record / feed) ─▶ declared hosts, npm 
 - **Most real servers can't be fully exercised without their own credentials.** That is why INCONCLUSIVE dominates the sweep; we report it rather than calling those servers safe.
 - **Intent isn't judged.** A server that reads `~/.ssh/id_rsa` gets BLOCK even if its description says that's its job, because the server wrote the description.
 - **Egress on Sandcovery.** Local Docker cuts the network after `npm install`. Sandcovery sandboxes keep it, so a malicious server's traffic does leave their VM. The canaries are fake, so nothing real leaks, and every attempt is recorded.
+- **A child process's copy of the environment shows up as reads.** The probe can't yet tell Node copying `process.env` for a subprocess apart from the server reading it, and it records each key only once, so after a copy a later real read of the same key isn't logged. The sweep numbers above are corrected for this; the probe fix is next.
 - **Node servers only** for now (npm packages and local files). Python (`uvx`) and remote HTTP/SSE servers are not inspected.
 
 ## Repository
