@@ -11,6 +11,10 @@ MCP Customs inspects a server *before* your agents trust it:
 4. **Decide** with fixed rules in [`policy.yaml`](policy.yaml): **PASS / REVIEW / BLOCK** (or INCONCLUSIVE). An LLM may pick test inputs; it never sets a verdict.
 5. **Prove** it: every inspection gets a hash-chained event log and an ed25519-signed certificate anyone can verify. A human approves REVIEW cases with a note, and approved servers export to a `.mcp.json` allowlist pinned to the exact inspected version.
 
+| Search | Blocked | Passed | Allowlist |
+|---|---|---|---|
+| ![Search page](submission/img/home.png) | ![Report for a blocked server, with evidence](submission/img/block.png) | ![Report for a server that passed](submission/img/pass.png) | ![Approved servers, exported as .mcp.json](submission/img/allowlist.png) |
+
 Live demo: **https://mcp-customs.vercel.app** (read-only; example inspections preloaded, no signup).
 
 ## What it caught
@@ -54,7 +58,7 @@ Only aggregates are published. Results for individual third-party servers are no
 Needs Node 24+ and Docker.
 
 ```bash
-git clone <this repo> && cd mcp-customs
+git clone https://github.com/Abrar5510/mcp-customs.git && cd mcp-customs
 npm ci
 npm run check          # type check + unit and integration tests
 npm run e2e            # real inspections in Docker: BLOCK, PASS, certificate VALID, tampered copy INVALID
